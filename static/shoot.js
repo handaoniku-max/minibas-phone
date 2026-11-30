@@ -498,7 +498,7 @@ function runDraw(r) {
   items.sort((a, b) => b[0] - a[0]);
   for (const [, draw] of items) draw();
   for (const s of r.shots) runDrawShot(r, s);
-  for (const d of r.drops) { const q = runProj(d.x, d.z); if (!q) continue; c.font = `${Math.round(q.s * 0.7)}px sans-serif`; c.textAlign = 'center'; c.fillText(d.kind === 'heart' ? '💖' : '⭐', q.x, q.y - q.s * 0.2 - Math.abs(Math.sin(r.time * 6 + d.x * 9)) * q.s * 0.25); }
+  for (const d of r.drops) { const q = runProj(d.x, d.z); if (!q) continue; c.font = `${Math.round(q.s * 0.7)}px sans-serif`; c.textAlign = 'center'; c.fillText(d.kind === 'heart' ? '💖' : XM() ? '🎁' : '⭐', q.x, q.y - q.s * 0.2 - Math.abs(Math.sin(r.time * 6 + d.x * 9)) * q.s * 0.25); }
   for (const h of r.hazards) {
     const q = runProj(h.x, h.z), m = runProj(h.x, r.z);
     if (m) { c.fillStyle = `rgba(229,72,77,${0.25 + 0.2 * Math.sin(r.time * 14)})`; c.beginPath(); c.ellipse(m.x, m.y, m.s * 0.27 * r.lane, m.s * 0.3, 0, 0, 7); c.fill(); runLabel(c, '！', m.x, m.y - m.s * 0.1, m.s * 0.5, '#fff', '#c0392b'); }
@@ -513,6 +513,7 @@ function runDraw(r) {
     c.globalAlpha = 1 - p.t; c.font = `900 ${f}px sans-serif`; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#fff';
     c.strokeText(p.text, q.x, q.y - q.s * (1.6 + p.t)); c.fillStyle = p.color; c.fillText(p.text, q.x, q.y - q.s * (1.6 + p.t)); c.globalAlpha = 1;
   }
+  if (XM()) xmasCanvasSnow(c, W, H, r.time);
   c.restore();
   runHud(r);
 }
@@ -581,7 +582,8 @@ function runDrawFoe(r, f) {
       const x = f.x0 + (f.x1 - f.x0) * (i + 0.5) / per, q = runProj(x, f.z + row * 0.45);
       if (!q) continue;
       const h = q.s * 1.05, bob = Math.abs(Math.sin(r.time * 8 + i + row)) * q.s * 0.05;
-      if (!runSprite(c, r.img.enemy[(i + row) % 2], q.x, q.y - bob, h)) {
+      if (XM()) xmasSnowman(c, q.x, q.y - bob, h * 0.95, f.kind === 'runner' ? 1 : (i + row) % 3 === 2 ? 2 : 0, f.armor);   // December: snowmen
+      else if (!runSprite(c, r.img.enemy[(i + row) % 2], q.x, q.y - bob, h)) {
         c.fillStyle = f.armor ? ((i + row) % 2 ? '#6b7688' : '#8592a6') : f.kind === 'runner' ? ((i + row) % 2 ? '#e67e22' : '#f39c12') : (i + row) % 2 ? '#8e44ad' : '#a55bc4'; c.beginPath(); c.roundRect(q.x - h * 0.3, q.y - h * 0.75 - bob, h * 0.6, h * 0.75, h * 0.2); c.fill();
         c.fillStyle = '#fff'; c.beginPath(); c.arc(q.x - h * 0.12, q.y - h * 0.55 - bob, h * 0.08, 0, 7); c.arc(q.x + h * 0.12, q.y - h * 0.55 - bob, h * 0.08, 0, 7); c.fill();
       }

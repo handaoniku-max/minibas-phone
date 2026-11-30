@@ -1,0 +1,234 @@
+/* Minibas v3 — Christmas (December). body.xmas is set by xmas.js only in December. */
+
+/* ---------- Theme ---------- */
+body.xmas{background:linear-gradient(180deg,#e3effa 0,#f2f7fc 280px,#fff7ec 900px) fixed}
+body.xmas .side{background:linear-gradient(180deg,#1f6443,#164b32);border-right:0;scrollbar-color:#2f7a55 transparent}
+body.xmas .side::before{content:'';position:absolute;left:0;right:0;top:0;height:16px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='16'%3E%3Cpath d='M0 3Q15 12 30 3Q45 12 60 3Q75 12 90 3' fill='none' stroke='%23ffd84a' stroke-width='1.5'/%3E%3Ccircle cx='15' cy='10.5' r='3.2' fill='%23ff5d5d'/%3E%3Ccircle cx='45' cy='10.5' r='3.2' fill='%235cc8ff'/%3E%3Ccircle cx='75' cy='10.5' r='3.2' fill='%23ffd84a'/%3E%3C/svg%3E") repeat-x}
+body.xmas .logo{color:#fff;padding-top:8px}
+body.xmas .logo small{color:#ffd84a}
+body.xmas .nav{color:#dcefe3}
+body.xmas .nav:hover:not(:disabled){background:#ffffff1f}
+body.xmas .nav.on,body.xmas .nav.on:hover{background:#d93b3b;color:#fff;box-shadow:0 4px 12px #0005}
+body.xmas .nav.sub{color:#b5d8c3}
+body.xmas .hud{position:relative;padding-top:18px}
+body.xmas .hud::before{content:'';position:absolute;left:18px;right:18px;top:3px;height:16px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='16'%3E%3Cpath d='M0 3Q15 12 30 3Q45 12 60 3Q75 12 90 3' fill='none' stroke='%232e8a52' stroke-width='2'/%3E%3Ccircle cx='15' cy='10.5' r='3.2' fill='%23e5484d'/%3E%3Ccircle cx='45' cy='10.5' r='3.2' fill='%23f5b400'/%3E%3Ccircle cx='75' cy='10.5' r='3.2' fill='%233b82f6'/%3E%3C/svg%3E") repeat-x}
+.xchip{display:flex;align-items:center;gap:10px;margin-top:12px;border-radius:16px;padding:10px 12px;font-size:14px;line-height:1.3;text-align:left;white-space:normal;background:#fff;border:2px solid #ffd84a;color:#b62f2f}
+.xchip i{font-style:normal;font-size:28px}
+.xchip b{font-size:20px}
+.xchip:hover:not(:disabled){background:#fff8e1}
+.xchip.ready{background:#d93b3b;border-color:#ffd84a;color:#fff}
+.xchip.ready:hover:not(:disabled){background:#c43131}
+@media (prefers-reduced-motion:no-preference){.xchip.ready{animation:xpulse 1.6s ease-in-out infinite}}
+@keyframes xpulse{50%{box-shadow:0 0 0 7px #ffd84a66}}
+@media (max-width:1180px){.xchip{flex-direction:column;gap:0;padding:8px 2px;font-size:10px;text-align:center}.xchip i{font-size:22px}.xchip b{font-size:15px}}
+
+/* ---------- Snow ---------- */
+.snow{position:fixed;inset:0;pointer-events:none;z-index:150;overflow:hidden}
+.snow i{position:absolute;top:-30px;font-style:normal;color:#9fc6e8;text-shadow:0 0 3px #fff;opacity:.8;animation:snowfall linear infinite;will-change:transform}
+@keyframes snowfall{to{transform:translate(var(--drift),calc(100vh + 60px)) rotate(200deg)}}
+body.battle-mode .snow,body:has(.runlayer) .snow{display:none}
+
+/* ---------- Santa hat on a character picture ---------- */
+/* The picture keeps its own size; --bh is its drawn height, so the hat can be placed in the same units. */
+.hatbox{position:relative;display:flex}
+.hatbox>img{min-width:0}
+.hatlayer{position:absolute;inset:0;pointer-events:none;z-index:2}
+.hat{position:absolute;left:calc(50% + (var(--hx) - .5)*.8*var(--bh));top:calc(var(--by,0px) + var(--hy)*var(--bh));width:calc(var(--hw)*.8*var(--bh));transform:translate(-50%,-81%) rotate(var(--hr));transform-origin:50% 81%;filter:drop-shadow(0 2px 2px #0003)}
+.hat svg{display:block;width:100%;height:auto}
+.hb-hero{flex:1 1 0;min-width:0;--bh:var(--charH)}
+.hb-hero>img{flex:1 1 0}
+@media (prefers-reduced-motion:no-preference){.hb-hero .hatlayer{animation:bob 2.6s ease-in-out infinite}}
+.hb-coach{--bh:var(--charH)}
+.hb-coach>img{flex:1 1 auto}
+.coachmini .say{z-index:3}
+.hb-sprite{--bh:220px;--by:4px}
+.hb-sprite>img{flex:1 1 auto}
+.hb-coachbig{flex:none;--bh:200px}
+.hb-face{flex:none;width:62px;height:62px;--bh:56px;--by:3px}
+.hb-gift{width:150px;height:188px;margin:0 auto;--bh:188px}
+.hb-gift>img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+
+/* ---------- Home: calendar and tree ---------- */
+.xmasrow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;margin-top:20px;align-items:start}
+.xcal{background:linear-gradient(180deg,#fff,#fff8f8)}
+.xhint{font-weight:800;margin:-4px 0 12px;font-size:15px}
+.xhint.ready{color:#c62f2f}
+.doors{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.door{position:relative;aspect-ratio:1/1;min-height:0;padding:2px;border-radius:14px;border:2px solid #eadfcf;background:#fffaf2;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;overflow:hidden;white-space:normal;line-height:1.15}
+.door:disabled{opacity:1;cursor:default}
+.door .dn{font-size:24px;line-height:1}
+.door small{font-size:11px;font-weight:800;margin-top:4px}
+.door .mark{position:absolute;top:3px;right:5px;font-size:14px}
+.door.future{color:#bdb19e}
+.door.special.future{background:#f1faf4;border-color:#bfe3cb;color:#7fb393}
+.door.today{border:2.5px dashed #e5484d;background:#fff;color:#c62f2f}
+.door.ready{background:#d93b3b;border-color:#b02a2a;color:#fff;cursor:pointer;box-shadow:0 4px 0 #9a2323}
+.door.ready:hover:not(:disabled){background:#c93434}
+.door.ready::before,.door.ready::after{content:'';position:absolute;background:#ffcc4d}
+.door.ready::before{left:50%;top:0;bottom:0;width:8px;margin-left:-4px}
+.door.ready::after{top:50%;left:0;right:0;height:8px;margin-top:-4px}
+.door.ready .dn,.door.ready small{position:relative;z-index:1;background:#d93b3b;border-radius:8px;padding:1px 5px}
+.door.opened{background:#f3fbf5;border-color:#cde8d6;color:#2e8a52}
+.door.opened .dn{position:absolute;top:4px;left:7px;font-size:12px}
+.door.opened img{width:64%;height:64%;object-fit:contain;mix-blend-mode:multiply}
+.door .gsp{font-size:22px;line-height:1;text-align:center}
+.door .gsp small{display:block;font-size:13px;color:#2775a4;margin-top:2px}
+.door .ghat{width:62%}
+.door .ghat svg{display:block;width:100%}
+.door.buried{background:linear-gradient(180deg,#fff,#e2eef9);border-color:#d3e3f2;color:#a8bfd4}
+.door.buried::after{content:'❄';position:absolute;bottom:2px;right:6px;font-size:16px;color:#94bde3}
+@media (prefers-reduced-motion:no-preference){.door.ready{animation:wiggle 1.8s ease-in-out infinite}}
+@keyframes wiggle{0%,55%,100%{transform:rotate(0)}10%{transform:rotate(-5deg)}20%{transform:rotate(4deg)}30%{transform:rotate(-3deg)}40%{transform:rotate(2deg)}}
+.xtree .treebox{border-radius:18px;overflow:hidden}
+.xtree svg{display:block;width:100%;height:auto}
+.orn{transform-box:fill-box;transform-origin:center}
+@media (prefers-reduced-motion:no-preference){
+  .orn.pop{animation:ornpop .7s cubic-bezier(.2,1.6,.4,1) both}
+  .bulb.on{animation:twinkle 2.4s ease-in-out infinite}
+  .topstar.on{animation:starglow 2s ease-in-out infinite}
+}
+.topstar.on{filter:drop-shadow(0 0 6px #ffe066)}
+@keyframes ornpop{from{transform:scale(0)}60%{transform:scale(1.5)}to{transform:scale(1)}}
+@keyframes twinkle{50%{opacity:.45}}
+@keyframes starglow{50%{filter:drop-shadow(0 0 14px #fff2a8)}}
+.xorder{background:#fff1f1;color:#b62f2f;border-radius:12px;padding:8px 12px;font-weight:800;margin:12px 0 8px;font-size:15px}
+.xorder small{font-weight:700;color:var(--ink)}
+.xorder.done{background:var(--green-l);color:var(--green)}
+.xlegend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin-top:8px}
+.xlegend span{display:inline-flex;align-items:center;gap:4px;color:var(--muted)}
+.xlegend span b{color:var(--ink)}
+.xlegend span.ok b::after{content:' ✓';color:var(--green)}
+.xlegend i{width:13px;height:13px;border-radius:50%;display:inline-block;border:1.5px solid #0003}
+.xlegend i.gold{border-radius:2px;background:#ffd84a;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.xnext{font-weight:800;margin:8px 0 2px}
+@media (max-width:1180px){.xmasrow{grid-template-columns:1fr 1fr}.door .dn{font-size:20px}}
+
+/* ---------- Buddy screen ---------- */
+.xset{margin:-4px 0 10px;font-weight:800;color:#b62f2f;background:#fff1f1;border-radius:10px;padding:6px 12px}
+.xset.on{background:#d93b3b;color:#fff}
+.tag.xlimited{background:#fdecec;color:#b62f2f}
+
+/* ---------- Opening a window ---------- */
+.xopen{position:relative;cursor:default;background:#fff;border-radius:28px;padding:24px 40px 26px;text-align:center;box-shadow:0 0 0 5px #d93b3b,0 20px 60px #6b4a2440;min-width:360px;max-width:92vw}
+.xopen.big{box-shadow:0 0 0 5px #ffd84a,0 0 0 10px #d93b3b,0 0 70px #ffe06699,0 20px 60px #6b4a2440}
+.xopen h2{justify-content:center;font-size:28px;margin:4px 0}
+.xday{margin:10px 0 0;font-weight:800;color:#b62f2f}
+.xbox{position:relative;width:200px;height:200px;margin:0 auto;perspective:700px}
+.xinside{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(#fff8d6,#fff 70%);border-radius:16px}
+.xinside img{width:170px;height:170px;object-fit:contain;mix-blend-mode:multiply}
+.xinside .xsp{font-size:96px;line-height:1}
+.xleaf{position:absolute;top:0;bottom:0;width:50%;background:#d93b3b;border:3px solid #a82525}
+.xleaf.l{left:0;border-radius:16px 0 0 16px;transform-origin:left center}
+.xleaf.r{right:0;border-radius:0 16px 16px 0;transform-origin:right center}
+.xleaf.l::after{content:'';position:absolute;right:0;top:0;bottom:0;width:10px;background:#ffcc4d}
+.xleaf.r::after{content:'';position:absolute;left:0;top:0;bottom:0;width:10px;background:#ffcc4d}
+.xleaf::before{content:'';position:absolute;left:0;right:0;top:50%;height:10px;margin-top:-5px;background:#ffcc4d}
+.xleaf.l{animation:leafl 1s .35s cubic-bezier(.5,0,.3,1) forwards}
+.xleaf.r{animation:leafr 1s .35s cubic-bezier(.5,0,.3,1) forwards}
+@keyframes leafl{to{transform:rotateY(-105deg);opacity:.15}}
+@keyframes leafr{to{transform:rotateY(105deg);opacity:.15}}
+@media (prefers-reduced-motion:no-preference){
+  .xopen{animation:gpop .5s cubic-bezier(.2,1.6,.4,1) both}
+  .xinside>*{animation:gpop .6s .9s cubic-bezier(.2,1.8,.4,1) both}
+}
+@media (prefers-reduced-motion:reduce){.xleaf{display:none}}
+
+/* ---------- Santa hat picture (assets/santa_hat.png, background cleared in the page) ---------- */
+.hat img,.ghat img{display:block;width:100%;height:auto}
+/* the picture's fur band is thick: sit it higher and a little smaller than the drawn hat */
+.hat:has(>img){width:calc(var(--hw)*.74*var(--bh));transform:translate(-50%,-92%) rotate(var(--hr));transform-origin:50% 92%}
+
+/* ---------- サンタへのおねがい ---------- */
+.xwish{display:flex;align-items:center;gap:14px;margin-top:20px;padding:12px 18px;border-radius:var(--r-lg);background:linear-gradient(90deg,#fff1f1,#fff);border:2px solid #f5c2c2;box-shadow:var(--shadow)}
+.practice-xwish,.seg+.xwish{margin:0 0 16px}
+.xwish .xwi{font-size:34px;line-height:1}
+.xwish>div{flex:1;min-width:0}
+.xwish b{display:block;font-size:17px;color:#b62f2f}
+.xwish small{font-size:13px;color:var(--ink)}
+.xwish small b{display:inline;font-size:14px}
+.xwish.done{background:linear-gradient(90deg,#fff8d6,#fff);border-color:#ffd84a}
+@media (prefers-reduced-motion:no-preference){.xwish.done .xwi{animation:wiggle 2s ease-in-out infinite}}
+.xwset{margin-top:14px;text-align:center}
+.xwnum{display:flex;align-items:center;justify-content:center;gap:18px;margin:8px 0}
+.xwnum button{width:56px;height:56px;border-radius:50%;font-size:26px;padding:0}
+.xwnum b{font-size:44px;font-weight:900;min-width:110px;color:#b62f2f}
+.xwnum b small{font-size:18px;margin-left:4px}
+
+/* ---------- Santa's letter ---------- */
+.xletter{position:relative;cursor:default;text-align:center}
+.xenv{font-size:84px;line-height:1}
+.xpaper{background:#fffdf6;border-radius:18px;padding:22px 34px 24px;margin-top:-10px;width:min(520px,90vw);box-shadow:0 0 0 5px #d93b3b,0 20px 60px #6b4a2440;font-size:18px;line-height:1.8;background-image:repeating-linear-gradient(transparent 0 31px,#f3e4cf 31px 32px)}
+.xpaper p{margin:6px 0}
+.xto{font-weight:900;text-align:left}
+.xmama{white-space:pre-wrap;color:#b62f2f;font-weight:700}
+.xfrom{font-weight:900;text-align:right}
+.xgift{font-size:22px;font-weight:900;color:#2775a4}
+@media (prefers-reduced-motion:no-preference){
+  .xenv{animation:gpop .5s cubic-bezier(.2,1.6,.4,1) both}
+  .xpaper{animation:rise .6s .45s both}
+}
+.xletterbox{display:grid;gap:6px;margin:12px 0;padding:12px;border-radius:14px;background:#fff6f6}
+.xletterbox textarea{width:100%;resize:vertical}
+.xletterbox button{justify-self:start}
+
+/* ---------- あいぼうバトル: the Christmas stage ---------- */
+.xbtstage{display:flex;align-items:center;gap:12px;width:100%;margin-bottom:10px;padding:10px 14px;border-radius:16px;text-align:left;white-space:normal;background:#fff1f1;border-color:#f5c2c2}
+.xbtstage.on{border-color:#d93b3b;background:#ffe3e3}
+.xbtstage:hover:not(:disabled){background:#ffe8e8}
+.xbti{font-size:34px;line-height:1}
+.xbtt{flex:1}
+.xbtt b{display:block;color:#b62f2f}
+.xbtt small{font-size:12px;color:var(--muted)}
+.xbtstage .stars{color:#ffb800;font-size:18px}
+.btstageinfo.xmas h3{color:#b62f2f}
+svg.snowman{display:block;height:100%;width:auto}
+.btfoeitem svg.snowman{height:60px}
+.btsprite.snowfoe{mix-blend-mode:normal}
+
+/* ---------- The secret message above the tree ---------- */
+.xsecret{margin:0 0 12px;padding:12px 16px;border-radius:16px;background:linear-gradient(135deg,#2b1f5c,#4a2f8a);color:#fff;box-shadow:0 0 0 3px #ffd84a,0 6px 18px #4a2f8a44}
+.xsecret b{display:block;color:#ffd84a;font-size:16px}
+.xsecret p{margin:4px 0 0;font-size:15px;font-weight:700;line-height:1.7}
+.xsecret.locked{background:#f4f1fb;color:#5b4a8a;box-shadow:none;border:2px dashed #c9bdf0;font-weight:700;font-size:14px}
+.xsecret.locked b{display:inline;color:#7a5cd6;font-size:18px}
+@media (prefers-reduced-motion:no-preference){.xsecret.new{animation:secretglow 1.2s ease-in-out 3}}
+@keyframes secretglow{50%{box-shadow:0 0 0 6px #ffd84a,0 0 40px #ffd84acc}}
+
+/* ---------- The 25th: Santa's night ---------- */
+.fx.night{background:linear-gradient(180deg,#0d1f3a,#24507e)}
+.fx.night .fxhint{color:#fff}
+.xnight{position:absolute;inset:0;pointer-events:none}
+.xnight i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.8}
+@media (prefers-reduced-motion:no-preference){.xnight i{animation:twinkle 2s ease-in-out infinite}}
+.xsleigh{position:absolute;top:14%;left:0;font-size:56px;white-space:nowrap;filter:drop-shadow(0 0 8px #fff8)}
+.xsleigh span{display:inline-block;margin-right:4px}
+.xsl{position:relative}
+.xsl b{position:absolute;left:10px;top:-34px;font-size:44px}
+.xsanta{position:relative;text-align:center;color:#fff;margin-top:12vh}
+.xsanta h2{justify-content:center;font-size:44px;color:#ffd84a;margin:4px 0;text-shadow:0 3px 0 #0006}
+.xsanta p{font-size:20px;font-weight:700}
+.xsanta .xbig{font-size:96px;margin:0;line-height:1}
+@media (prefers-reduced-motion:no-preference){
+  .xsleigh{animation:sleigh 3.6s .2s linear both}
+  .xsanta .xbig{animation:gpop .6s 2.2s cubic-bezier(.2,1.6,.4,1) both}
+  .xsanta h2{animation:rise .5s 2.7s both}
+  .xsanta p:not(.xbig){animation:rise .5s 3s both}
+}
+@media (prefers-reduced-motion:reduce){.xsleigh{left:50%;transform:translateX(-50%)}}
+@keyframes sleigh{from{transform:translate(105vw,30px) rotate(-6deg)}50%{transform:translate(40vw,-10px) rotate(4deg)}to{transform:translate(-60vw,20px) rotate(-6deg)}}
+
+/* ---------- 「きみの12月」 ---------- */
+.xrecap{position:relative;cursor:default;background:#fff;border-radius:28px;padding:22px 26px;box-shadow:0 0 0 5px #d93b3b,0 20px 60px #6b4a2440;width:min(860px,94vw);max-height:92vh;overflow:auto}
+.xrec{display:grid;grid-template-columns:240px minmax(0,1fr);gap:22px;align-items:start}
+.xrectree svg{display:block;width:100%;height:auto;border-radius:16px}
+.xrecbody h2{margin-bottom:8px;color:#b62f2f}
+.xrecbody ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.xrecbody li{display:grid;grid-template-columns:30px 150px auto 1fr;align-items:baseline;gap:8px;padding:6px 10px;border-radius:10px;background:#fbf7f1}
+.xrecbody li span{font-size:20px}
+.xrecbody li em{font-style:normal;color:var(--muted);font-size:14px}
+.xrecbody li b{font-size:20px}
+.xrecbody li small{color:var(--green);font-weight:700}
+.xpraise{font-size:18px;font-weight:900;color:#b62f2f;margin:12px 0 4px}
+.xarch .xrec{grid-template-columns:260px minmax(0,1fr)}
+.recapstrip{background:linear-gradient(90deg,#fff8d6,#fff);border-color:#ffd84a}
+@media (max-width:1180px){.xrec,.xarch .xrec{grid-template-columns:1fr}.xrectree{max-width:260px;margin:0 auto}.xrecbody li{grid-template-columns:30px 120px auto 1fr}}

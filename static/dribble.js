@@ -443,7 +443,7 @@ function drDraw(r) {
   c.fillStyle = sky; c.fillRect(-20, 0, W + 40, r.hor + 2);
   if (r.bg.ok) c.drawImage(r.bg, 0, 0, W, r.hor + 2);
   else { c.fillStyle = '#c9d8e6'; for (let i = 0; i < 14; i++) c.fillRect(i * W / 14, r.hor - 30 - (i % 3) * 8, W / 14 - 4, 40); }
-  c.fillStyle = '#7fbf6a'; c.fillRect(-20, r.hor, W + 40, H - r.hor);
+  c.fillStyle = XM() ? '#eef4fa' : '#7fbf6a'; c.fillRect(-20, r.hor, W + 40, H - r.hor);   // December: snow instead of grass
   // court: bands every 4 units, far to near
   const zc = r.z - DR_CAM, far = zc + 150;
   for (let zz = Math.floor(far / 4) * 4; zz > zc + 0.5; zz -= 4) {
@@ -467,6 +467,7 @@ function drDraw(r) {
   drDrawCrowd(r);
   for (const e of list.filter(e => e.z < r.z).sort((a, b) => b.z - a.z)) drDrawEvent(r, e);
   for (const p of r.pops) { const q = drProj(p.x, p.z); if (!q) continue; c.globalAlpha = 1 - p.t; c.font = `900 ${Math.round(Math.min(46, q.s * 0.9))}px sans-serif`; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#fff'; c.strokeText(p.text, q.x, q.y - q.s * (3 + p.t * 1.5)); c.fillStyle = p.color; c.fillText(p.text, q.x, q.y - q.s * (3 + p.t * 1.5)); c.globalAlpha = 1; }
+  if (XM()) xmasCanvasSnow(c, W, H, r.time);
   c.restore();
   drHud(r);
 }
@@ -514,7 +515,8 @@ function drDrawEvent(r, e) {
     for (let i = shown - 1; i >= 0; i--) {
       const row = Math.floor(i / cols), col = i % cols, q = drProj(e.x - e.w / 2 + e.w * (col + 0.5) / cols, e.z + row * 0.8);
       if (!q) continue;
-      if (!drSprite(c, r.defender[i % 2], q.x, q.y, q.s * 1.6)) { c.fillStyle = '#d64545'; c.beginPath(); c.arc(q.x, q.y - q.s * 0.8, q.s * 0.35, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(q.x - q.s * 0.12, q.y - q.s * 0.85, q.s * 0.08, 0, 7); c.arc(q.x + q.s * 0.12, q.y - q.s * 0.85, q.s * 0.08, 0, 7); c.fill(); }
+      if (XM()) xmasSnowman(c, q.x, q.y, q.s * 1.6, 1 + i % 2);   // December: snowmen
+      else if (!drSprite(c, r.defender[i % 2], q.x, q.y, q.s * 1.6)) { c.fillStyle = '#d64545'; c.beginPath(); c.arc(q.x, q.y - q.s * 0.8, q.s * 0.35, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(q.x - q.s * 0.12, q.y - q.s * 0.85, q.s * 0.08, 0, 7); c.arc(q.x + q.s * 0.12, q.y - q.s * 0.85, q.s * 0.08, 0, 7); c.fill(); }
     }
     drBadge(c, p.x, p.y - p.s * 2.4, e.e, '#d64545', p.s);
   }

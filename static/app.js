@@ -21,8 +21,10 @@ function render() {
   if (OP.audio && !$('dialog').open) opStop();
   document.body.classList.toggle('battle-mode', tab === 'play' && playTab === 'match' && !!S.match);
   document.querySelectorAll('.side [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  xmasTheme();
   hud();
   ({ home, practice, buddy, play, gacha, record, settings, manager })[tab]();
+  xmasSantaCheck();
 }
 function goTab(to, sub) {
   if (busy) return;
@@ -33,11 +35,12 @@ function goTab(to, sub) {
   window.scrollTo({ top: 0 });
 }
 function hud() {
-  const k = S.data.active, s = S.stats[k], e = S.economy;
-  if (!$('hudBar') || $('hud').dataset.buddy !== k) {
-    $('hud').dataset.buddy = k;
+  const k = S.data.active, s = S.stats[k], e = S.economy, hat = hatOn();
+  if (!$('hudBar') || $('hud').dataset.buddy !== k + hat) {
+    $('hud').dataset.buddy = k + hat;
+    const face = `<img class="face ${k}" id="hudFace" alt="">`;
     $('hud').innerHTML = `<div class="hud">
-      <img class="face ${k}" id="hudFace" alt="">
+      ${hat ? `<span class="hatbox hb-face">${face}<span class="hatlayer"><span class="hat" id="hudHat">${hatPic()}</span></span></span>` : face}
       <div class="who"><b id="hudName"></b><small>${label(k)}・育成中</small></div>
       <div class="xp"><span class="lv" id="hudLv"></span><div class="xpbar"><div id="hudBar"></div></div><small id="hudNext"></small></div>
       <div class="grow"></div>
@@ -62,6 +65,8 @@ function hud() {
   $('hudBar').style.width = (s.xp % 20) * 5 + '%';
   $('hudNext').textContent = `次まで ${20 - s.xp % 20}`;
   $('hudSp').textContent = `💎 SP ${e.available}`;
+  if ($('hudHat')) $('hudHat').style.cssText = hatVars(k + s.look);
+  xmasChip();
 }
 function seg(attr, current, items) {
   return `<div class="seg">${items.map(([k, l]) => `<button data-${attr}="${k}" class="${k === current ? 'on' : ''}">${l}</button>`).join('')}</div>`;
@@ -70,14 +75,15 @@ const practiceTabs = () => seg('prtab', practiceTab, [['videos', '📺 動画'],
 // Big cards instead of a small segmented control, so the mini games are easy to notice.
 function playTabs() {
   const b = S.coach.battles, cost = S.catalog.run_cost, gp = S.coach.gp.available;
-  const games = [
-    ['match', '⚔️', '3on3対戦', 'ライバルチームと試合', b.left ? `今日あと${b.left}回・勝つとGP` : '今日はおしまい'],
-    ['run', '🏃', 'ドリブルラン', 'じゃまをかわしてゴールへ', `1回 ${cost}GP`],
-    ['shoot', '🏀', 'シュートラッシュ', 'ねらってシュート連発', `1回 ${cost}GP`]];
-  return `<div class="gamepick">${games.map(([k, i, t, d, n]) => `<button data-pltab="${k}" class="${k === playTab ? 'on' : ''}">
-    <i>${i}</i><span><b>${t}</b><small>${d}</small><em class="${k !== 'match' && gp < cost ? 'short' : ''}">${n}</em></span></button>`).join('')}</div>`;
+  const games = [   // [tab, icon, title, text, price, enough points to play]
+    ['match', '⚔️', '3on3対戦', 'ライバルチームと試合', b.left ? `今日あと${b.left}回・勝つとGP` : '今日はおしまい', true],
+    ['battle', '🐾', 'あいぼうバトル', '3人でターンバトル', `1回 ${cost}GP`, gp >= cost],
+    ['run', '🏃', 'ドリブルラン', 'じゃまをかわしてゴールへ', `1回 ${cost}GP`, gp >= cost],
+    ['shoot', '🏀', 'シュートラッシュ', 'ねらってシュート連発', `1回 ${cost}GP`, gp >= cost]];
+  return `<div class="gamepick">${games.map(([k, i, t, d, n, ok]) => `<button data-pltab="${k}" class="${k === playTab ? 'on' : ''}">
+    <i>${i}</i><span><b>${t}</b><small>${d}</small><em class="${ok ? '' : 'short'}">${n}</em></span></button>`).join('')}</div>`;
 }
-const recordTabs = () => seg('rtab', recordTab, [['calendar', '📅 カレンダー'], ['activities', '📝 練習・視聴'], ['matches', '🏆 試合']]);
+const recordTabs = () => seg('rtab', recordTab, [['calendar', '📅 カレンダー'], ['activities', '📝 練習・視聴'], ['matches', '🏆 試合'], ...(S.xmas?.years?.length ? [['xmas', '🎄 クリスマス']] : [])]);
 
 /* ================= Rewards and quick undo ================= */
 // Called by act() after every successful action. Returning true suppresses the plain toast.
@@ -95,6 +101,8 @@ function onActed(action, before, next) {
       if (!reduceMotion.matches) confetti();
     } else if (!skillUps.length) reward(image(k), `＋${xp}`, '経験値とSPをゲット！');
     for (const s of skillUps) celebrate(() => skillFx(k, s, n.skills[s]));
+    const news = xmasNews(before, next);
+    if (news) tell(news);
     celebrate(() => offerUndo(`${added.type === 'watch' ? '視聴' : '練習'}を記録しました`, () => act('undo', { id: added.id })));
     if (playerId && $('playerActs')) playerButtons();
     return true;
@@ -103,7 +111,14 @@ function onActed(action, before, next) {
     const known = new Set(before.data.measures.map(r => r.id));
     const added = next.data.measures.find(r => !known.has(r.id));
     if (added) offerUndo('チャレンジを記録しました', () => act('unmeasure', { id: added.id }));
+    const news = xmasNews(before, next);
+    if (news) { tell(next.message + '　' + news); return true; }
     return false;
+  }
+  if (action === 'xmas_open') {
+    celebrate(() => xmasOpenFx(next.event));
+    if (next.xmas?.now?.secret && !before.xmas?.now?.secret) celebrate(xmasSecretFx);   // the 10th window
+    return true;
   }
   if (action === 'settings' && JSON.stringify(next.data.settings.video_sort) !== JSON.stringify(before.data.settings.video_sort)) return true;
   if (action === 'chore') {
@@ -117,6 +132,7 @@ function onActed(action, before, next) {
     else if (n.gp.requests > b.gp.requests) reward(coachImg(n.look), `GP＋${t.gp + S.catalog.request_gp}`, `おねがい達成！ ${t.name}をやってくれた！`, true);
     else reward(coachImg(n.look), `GP＋${t.gp}`, n.total > b.total ? `${t.name} ／ 運動量＋1` : `${t.name} ／ 今日の運動量は上限`);
     n.badges.forEach((x, i) => { if (x.earned && !b.badges[i].earned) celebrate(() => badgeFx(x)); });
+    if (before.xmas?.season && next.xmas?.season && next.xmas.tree.lights > before.xmas.tree.lights) tell('💡 パパの家事で、ツリーのライトが1つふえた！');
     celebrate(() => offerUndo(`${t.name}を記録しました`, () => act('chore_undo', { id: added.id })));
     return true;
   }
@@ -193,12 +209,12 @@ function home() {
   const d = S.data, k = d.active, s = S.stats[k], [say, hint] = bubbleText(k);
   const worn = Object.values(d.buddies[k].equipment).filter(Boolean).length;
   const quick = recentVideos(4);
-  $('content').innerHTML = `
+  $('content').innerHTML = `${newsBar()}
   <div class="homegrid">
     <div class="hero ${k}">
       <div class="switcher">${kinds.map(([b, l]) => `<button class="${b === k ? 'on' : ''}" data-switch="${b}" title="${esc(name(b))}（${l}）" ${isMatchPlaying() ? 'disabled' : ''}><img src="${image(b)}" alt="${l}"></button>`).join('')}</div>
       <div class="bubble">${esc(say)}<span class="muted">${esc(hint)}</span></div>
-      <div class="duo"><img class="big-img" src="${image(k)}" alt="${esc(name(k))}">${coachMini()}</div>
+      <div class="duo">${withHat(`<img class="big-img" src="${image(k)}" alt="${esc(name(k))}">`, k + s.look, 'hb-hero')}${coachMini()}</div>
       <div class="nm">${esc(name(k))}<small>${label(k)} ・ ${s.stage === 1 ? '進化前' : s.stage - 1 + '回進化'}</small></div>
       <div class="hstats"><div><b>${s.days}日</b>練習</div><div><b>${s.stage}回</b>技／試合</div><div><b>${worn}個</b>装備</div></div>
     </div>
@@ -213,6 +229,7 @@ function home() {
       </div>
     </section>
   </div>
+  ${xmasHome()}
   <div class="row3">
     ${weekCard()}
     <section class="card"><h2>🎯 次の目標</h2><div class="goal">${goalList(k)}</div></section>
@@ -228,7 +245,7 @@ function coachMini() {
   const c = S.coach, q = S.catalog.coach_quota;
   const ask = c.requests.find(r => r.status === 'open');
   const say = c.rebound ? 'パパ、うんどうして…' : ask ? `🙏 ${S.catalog.chores[ask.chore].name}まだ？` : c.this_week >= q ? `今週達成！${c.streak.current > 1 ? ` ${c.streak.current}週れんぞく` : ''}` : `今週 ${c.this_week}/${q}`;
-  return `<button class="coachmini ${c.rebound ? 'warn' : ''}" id="coachMini" title="監督（パパ）"><span class="say">${esc(say)}</span><img src="${coachImg(c.look)}" alt="監督"><small>監督 Lv.${c.level}</small></button>`;
+  return `<button class="coachmini ${c.rebound ? 'warn' : ''}" id="coachMini" title="監督（パパ）"><span class="say">${esc(say)}</span>${withHat(`<img src="${coachImg(c.look)}" alt="監督">`, 'coach' + c.look, 'hb-coach')}<small>監督 Lv.${c.level}</small></button>`;
 }
 function goalList(k) {
   const s = S.stats[k], out = nextGoals(k).slice(0, 2).map(g =>
@@ -285,7 +302,12 @@ function teamMatch(v) {
   return { key, date: dm ? `${dm[1]}.${dm[2]}.${dm[3]}` : '', what, rest, opp: sm && sm[1].trim(), us: sm && +sm[2], them: sm && +sm[3], sub: sub ? sub[1] : '' };
 }
 function practice() {
-  if (practiceTab === 'challenge') return challenge();
+  if (practiceTab === 'challenge') {
+    challenge();
+    const seg = document.querySelector('#content .seg');
+    if (seg) seg.insertAdjacentHTML('afterend', xmasWishStrip());
+    return;
+  }
   const counts = c => S.data.videos.filter(v => !v.hidden && v.category === c).length;
   $('content').innerHTML = practiceTabs() + `
   <div class="tools">
@@ -391,7 +413,7 @@ function buddy() {
   <div class="bpick">${kinds.map(([x, l]) => `<button class="${x === k ? 'on' : ''}" data-view="${x}"><img class="${x}" src="${image(x)}" alt="">${esc(name(x))}<span class="tag ${d.active === x ? '' : 'gray'}">${d.active === x ? '育成中' : d.buddies[x].started ? 'おやすみ中' : 'まだ育てていない'}</span></button>`).join('')}</div>
   <div class="bgrid">
     <section class="card bprofile ${k}">
-      <img class="sprite" src="${image(k)}" alt="${esc(name(k))}">
+      ${withHat(`<img class="sprite" src="${image(k)}" alt="${esc(name(k))}">`, k + s.look, 'hb-sprite')}
       <div class="looks">${[1, 2, 3].map(n => n <= s.stage ? `<button class="${s.look === n ? 'on' : ''}" data-look="${n}" title="${n}段階目"><img src="assets/${k}${n}.png" alt="${n}段階目"></button>` : `<button class="lock" disabled>Lv.${n === 2 ? 5 : 10}<br>で解放</button>`).join('')}</div>
       ${b.look ? '<button class="chip" data-look="">いつも最新の姿にする</button>' : '<p class="muted" style="margin:2px 0">いつも最新の姿を表示中</p>'}
       <div class="row section"><input class="name" id="buddyName" maxlength="16" placeholder="名前をつけてね" value="${esc(b.name)}" aria-label="名前"><button id="saveName">名前を保存</button></div>
@@ -403,6 +425,7 @@ function buddy() {
     <div style="display:grid;gap:20px;min-width:0">
       <section class="card"><h2>👟 装備 <small>枠をタップして変更・自動保存</small></h2>
         ${playing ? '<p class="danger">試合中は変更できません</p>' : ''}
+        ${d.game.gear.some(i => S.catalog.gear[i.key].limited) ? `<p class="xset ${s.santa === 5 ? 'on' : ''}">🎅 サンタセット ${s.santa}/5 ${s.santa === 5 ? `― 全能力＋${S.catalog.xmas.set_bonus} はつどう中！` : `：5つぜんぶつけると 全能力＋${S.catalog.xmas.set_bonus}`}</p>` : ''}
         <div class="slots">${Object.entries(S.catalog.slots).map(([slot, l]) => { const cur = d.game.gear.find(i => i.id === b.equipment[slot]), t = cur && S.catalog.gear[cur.key];
           return `<button class="slot ${t ? 'filled' : ''}" data-slot="${slot}" ${playing ? 'disabled' : ''}><span class="slotlabel">${l}</span>${t ? `<img src="assets/${t.image}" alt=""><span>${esc(t.name)}</span><small>${esc(bonusText(t))}</small>` : '<span class="none">＋</span><small>なし</small>'}</button>`; }).join('')}</div>
       </section>
@@ -431,7 +454,7 @@ function pickGear(k, slot, owner) {
 }
 function duplicateGear() {
   const d = S.data, owner = id => kinds.find(([b]) => Object.values(d.buddies[b].equipment).includes(id))?.[0], extras = [];
-  for (const key of new Set(d.game.gear.map(i => i.key))) {
+  for (const key of new Set(d.game.gear.map(i => i.key).filter(key => !S.catalog.gear[key].limited))) {
     const same = d.game.gear.filter(i => i.key === key), keep = same.find(i => owner(i.id)) || same[0];
     extras.push(...same.filter(i => i !== keep && !owner(i.id)));
   }
@@ -445,7 +468,7 @@ function collectionCard() {
     <p class="muted">余った装備は★1つにつきSP1に交換できます。装備中のものは交換できません。</p>
     <div class="collection">${tools.map(([k, t]) => `<div class="item"><img class="itemimg" src="assets/${t.image}" alt=""><div><b>${esc(t.name)} ×${d.game.tools[k]}</b><p class="small">${esc(t.description)}</p><span class="tag gray">試合で使う道具</span></div></div>`).join('')}
     ${d.game.gear.map(i => { const t = S.catalog.gear[i.key], o = owner(i.id);
-      return `<div class="item"><img class="itemimg" src="assets/${t.image}" alt=""><div><b>${esc(t.name)}</b> <span class="rarity">${'★'.repeat(t.tier)}</span><p class="small">${esc(bonusText(t))}</p>${o ? `<span class="tag">${esc(name(o))}が装備中</span>` : `<button data-exchange="${i.id}" ${playing ? 'disabled' : ''} style="min-height:34px;padding:3px 10px;font-size:13px">SP＋${t.tier}に交換</button>`}</div></div>`; }).join('')}</div>
+      return `<div class="item"><img class="itemimg" src="assets/${t.image}" alt=""><div><b>${esc(t.name)}</b> <span class="rarity">${'★'.repeat(t.tier)}</span><p class="small">${esc(bonusText(t))}</p>${o ? `<span class="tag">${esc(name(o))}が装備中</span>` : t.limited ? '<span class="tag xlimited">🎄 クリスマス限定</span>' : `<button data-exchange="${i.id}" ${playing ? 'disabled' : ''} style="min-height:34px;padding:3px 10px;font-size:13px">SP＋${t.tier}に交換</button>`}</div></div>`; }).join('')}</div>
     ${d.game.gear.length ? '' : '<p class="empty">ガチャで装備を手に入れよう！</p>'}</section>`;
 }
 function wireCollection() {
@@ -458,7 +481,7 @@ function wireCollection() {
 }
 
 /* ================= Play ================= */
-function play() { return playTab === 'run' ? drMenu() : playTab === 'shoot' ? runMenu() : matchscreen(); }
+function play() { return playTab === 'run' ? drMenu() : playTab === 'shoot' ? runMenu() : playTab === 'battle' ? btMenu() : matchscreen(); }
 function gacha() {
   const g = S.data.game, e = S.economy, cost = S.catalog.gacha_cost, multi = S.catalog.multi_count;
   const picks = [['random', 'おまかせ（装備・道具すべて）'], ...Object.entries(S.catalog.slots), ['tool', '道具']];
@@ -494,6 +517,8 @@ function gacha() {
 /* ================= Record ================= */
 function record() {
   const d = S.data;
+  if (recordTab === 'xmas' && !S.xmas?.years?.length) recordTab = 'calendar';
+  if (recordTab === 'xmas') { $('content').innerHTML = recordTabs() + xmasArchive(); return; }
   if (recordTab === 'calendar') {
     $('content').innerHTML = recordTabs() + calendarCard().replace('class="card section"', 'class="card"');
     wireCalendar();
@@ -560,13 +585,14 @@ function manager() {
   else mama = `<div class="row between"><span class="muted">🔓 ひらいています（操作しないと5分でロック）</span><span class="row"><span class="date muted">記録する日 ${datebox()}</span><button id="pwLock">ロックする</button></span></div>
       ${choreGrid}
       <p class="muted">同じ家事を1日に何回でも記録できます（GPは毎回）。運動量は1日${C.coach_cap}まで。</p>
-      <div class="trialbox"><div><b>🎮 ミニゲームのためし遊び</b><br><small class="muted">GPを使わず、スコアもステージの解放も記録しません。全ステージをためせます。</small></div>
-        <select id="trialGame" aria-label="ゲーム"><option value="shoot">🏀 シュートラッシュ</option><option value="run">🏃 ドリブルラン</option></select><select id="trialStage" aria-label="ステージ">${Array.from({ length: C.run_stages }, (_, i) => `<option value="${i + 1}">ステージ${i + 1}</option>`).join('')}</select><button class="primary" id="trialGo">ためす</button></div>
+      <div class="trialbox"><div><b>🎮 ミニゲームのためし遊び</b><br><small class="muted">GP・道具を使わず、スコアもステージの解放も記録しません。全ステージをためせます。</small></div>
+        <select id="trialGame" aria-label="ゲーム"><option value="shoot">🏀 シュートラッシュ</option><option value="run">🏃 ドリブルラン</option><option value="battle">🐾 あいぼうバトル</option></select><select id="trialStage" aria-label="ステージ">${Array.from({ length: C.run_stages }, (_, i) => `<option value="${i + 1}">ステージ${i + 1}</option>`).join('')}${XM() ? `<option value="${C.xmas.battle_stage}">🎄 クリスマス（あいぼうバトル）</option>` : ''}</select><button class="primary" id="trialGo">ためす</button></div>
+      ${xmasLetterBox()}
       <details><summary>パスワードを変える</summary><form id="pwChange" class="pwform"><input type="password" id="pwOld" maxlength="64" placeholder="いまのパスワード" aria-label="いまのパスワード"><input type="password" id="pwNew" maxlength="32" placeholder="新しいパスワード（4〜32文字）" aria-label="新しいパスワード"><button>変更する</button></form></details>`;
   $('content').innerHTML = `
   <div class="grid two">
     <section class="card coachcard ${c.rebound ? 'warn' : ''}">
-      <img class="coachbig" src="${coachImg(c.look)}" alt="監督">
+      ${withHat(`<img class="coachbig" src="${coachImg(c.look)}" alt="監督">`, 'coach' + c.look, 'hb-coachbig')}
       <div class="coachinfo">
         <h2>🐻 ${esc(c.rebound ? st[c.look - 1].name : c.name)} <small>Lv.${c.level}</small></h2>
         ${c.rebound ? `<p class="danger">リバウンド中！ 先週の運動量が ${c.last_week}/${q} だったので、監督の効果はお休み。今週 ${q} になったら元にもどるよ。</p>` : ''}
@@ -599,7 +625,8 @@ function manager() {
   if ($('pwUnlock')) { $('pwUnlock').onsubmit = e => { e.preventDefault(); act('manager_unlock', { password: $('pw').value }); }; $('pw').focus(); }
   if ($('pwChange')) $('pwChange').onsubmit = e => { e.preventDefault(); act('manager_password', { old: $('pwOld').value, new: $('pwNew').value }); };
   if ($('pwLock')) $('pwLock').onclick = () => act('manager_lock');
-  if ($('trialGo')) $('trialGo').onclick = () => ($('trialGame').value === 'run' ? drBegin : runBegin)(true, Number($('trialStage').value));
+  if ($('xLetterSave')) $('xLetterSave').onclick = () => act('xmas_letter', { text: $('xLetter').value });
+  if ($('trialGo')) $('trialGo').onclick = () => ({ run: drBegin, shoot: runBegin, battle: btBegin })[$('trialGame').value](true, Number($('trialStage').value));
   wiredate();
   if ($('date')) $('date').onchange = e => { date = e.target.value || today(); };
   document.querySelectorAll('[data-chore]').forEach(b => b.onclick = () => act('chore', { chore: b.dataset.chore, date }));
@@ -642,11 +669,14 @@ function settings() {
     </section>
     <section class="card"><h2>🎬 演出</h2>
       <label class="row"><input id="cutinSetting" type="checkbox" ${S.data.settings.cutin ? 'checked' : ''} style="width:22px;height:22px"> 試合で技を使ったときにカットインを表示する</label>
+      ${S.xmas?.season ? `<label class="row"><input id="snowSetting" type="checkbox" ${S.data.settings.xmas_snow !== false ? 'checked' : ''} style="width:22px;height:22px"> ❄️ 12月は 画面に雪をふらせる</label>` : ''}
+      ${S.data.xmas?.hat ? `<label class="row"><input id="hatSetting" type="checkbox" ${S.data.settings.santa_hat !== false ? 'checked' : ''} style="width:22px;height:22px"> 🎅 クリスマスのあとも、サンタのぼうしをかぶる</label>` : ''}
       <div class="row section"><button id="openingFromSettings">▶ オープニングを見る</button><span class="muted">約1分30秒・音が出ます</span></div>
+      <div class="row"><button id="newsFromSettings">🆕 アプリの更新情報</button></div>
     </section>
     <section class="card"><h2>📊 SPの内訳</h2>
       <p>今のSP <b class="big" style="font-size:22px">${e.available}</b></p>
-      <p class="muted">練習・視聴でもらったSP ${e.earned} ／ チャレンジのボーナス ${e.measure_bonus} ／ 装備の交換 ${e.exchanged} ／ ガチャで使ったSP ${e.spent}${e.debt ? ` ／ 精算待ち ${e.debt}` : ''}</p>
+      <p class="muted">練習・視聴でもらったSP ${e.earned} ／ チャレンジのボーナス ${e.measure_bonus}${e.xmas_bonus ? ` ／ クリスマス ${e.xmas_bonus}` : ''} ／ 装備の交換 ${e.exchanged} ／ ガチャで使ったSP ${e.spent}${e.debt ? ` ／ 精算待ち ${e.debt}` : ''}</p>
     </section>
     <section class="card"><h2>⏻ アプリを終了</h2>
       <p class="muted">ブラウザーを閉じるだけでは終わりません。ここから終了してください。進行中の試合は保存されません。</p>
@@ -654,7 +684,10 @@ function settings() {
     </section>
   </div>`;
   $('cutinSetting').onchange = ev => act('settings', { cutin: ev.target.checked });
+  if ($('snowSetting')) $('snowSetting').onchange = ev => act('settings', { xmas_snow: ev.target.checked });
+  if ($('hatSetting')) $('hatSetting').onchange = ev => act('settings', { santa_hat: ev.target.checked });
   $('openingFromSettings').onclick = openOpening;
+  $('newsFromSettings').onclick = newsModal;
   $('backup').onclick = backupData;
   $('restore').onclick = () => $('file').click();
   $('file').onchange = restoreData;
@@ -795,6 +828,11 @@ $('content').addEventListener('click', e => {
   if (t.dataset.play) return openPlayer(t.dataset.play);
   if (t.dataset.rec) return act('record', { type: t.dataset.rec, video: t.dataset.video, date });
   if (t.dataset.switch) return act('switch', { buddy: t.dataset.switch });
+  if (t.dataset.news) return newsModal();
+  if (t.dataset.xopen) return act('xmas_open', { day: Number(t.dataset.xopen) });
+  if (t.dataset.xwish) return xmasWishModal();
+  if (t.dataset.xletter) return xmasLetterFx();
+  if (t.dataset.xrecap) return xmasRecapFx();
   if (t.dataset.edit) return edit(S.data.videos.find(v => v.id === t.dataset.edit));
   if (t.dataset.hide) { if (confirm('表示状態を変更しますか？ 実績は残ります。')) act('hide', { id: t.dataset.hide }); }
 });

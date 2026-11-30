@@ -82,3 +82,50 @@ body.battle-mode .notice{top:max(8px,env(safe-area-inset-top));bottom:auto}
 .updatebar{position:fixed;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));z-index:220;display:flex;align-items:center;gap:8px;background:#fff;border:2px solid var(--orange);border-radius:16px;padding:8px 10px;box-shadow:0 6px 20px #0003;font-weight:800;font-size:14px}
 .updatebar span{flex:1}
 .updatebar button{padding:6px 12px;min-height:40px}
+
+/* ---------- クリスマス（12月）：PC版 xmas.css の上に ---------- */
+#sideXmas{display:none}   /* 下のタブバーには入れない（カレンダーはホームにある） */
+body.xmas .side{background:linear-gradient(180deg,#1f6443,#164b32);border-top:0}
+body.xmas .side::before{height:10px;background-size:60px 10px}
+body.xmas .nav.sub{color:#b5d8c3}
+body.xmas .hud{position:sticky;padding-top:16px}
+.hb-face{width:46px;height:46px;--bh:40px;--by:3px}
+.xmasrow{grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px}
+.doors{gap:6px}
+.door{border-radius:10px}
+.door .dn{font-size:17px}
+.door small{font-size:9px;margin-top:2px}
+.door .mark{font-size:11px;top:1px;right:3px}
+.door .gsp{font-size:16px}
+.door .gsp small{font-size:10px}
+.door.buried::after{font-size:12px;right:3px}
+.xhint{font-size:14px;margin-bottom:10px}
+.xwish{flex-wrap:wrap;gap:6px 10px;padding:10px 12px;margin-top:12px;border-radius:18px}
+.xwish .xwi{font-size:28px}
+.xwish>div{flex:1 1 60%}
+.xwish button{margin-left:auto}
+.seg+.xwish{margin:0 0 12px}
+.xsecret p{font-size:14px}
+.xopen{min-width:0;width:calc(100vw - 24px);padding:18px 16px 20px}
+.xopen h2{font-size:22px}
+.xbox{width:160px;height:160px}
+.xinside img{width:135px;height:135px}
+.xinside .xsp{font-size:76px}
+.xpaper{padding:16px 18px 18px;font-size:16px}
+.xenv{font-size:64px}
+.xsanta h2{font-size:32px}
+.xsanta p{font-size:16px}
+.xsleigh{font-size:40px}
+.xsl b{font-size:32px;top:-26px}
+.xrecap{padding:16px 14px;width:calc(100vw - 16px)}
+.xrec,.xarch .xrec{grid-template-columns:minmax(0,1fr);gap:12px}
+.xrectree{max-width:220px;margin:0 auto}
+.xrecbody li{grid-template-columns:26px minmax(0,1fr) auto;gap:2px 8px;padding:6px 8px}
+.xrecbody li b{font-size:17px}
+.xrecbody li small{grid-column:2/-1}
+.xpraise{font-size:16px}
+.xbtstage{padding:8px 10px}
+.xbti{font-size:28px}
+.xwnum b{font-size:36px;min-width:90px}
+.newsbar{margin:0 0 10px;font-size:13px}
+.newstag{display:none}
