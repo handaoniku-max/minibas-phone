@@ -45,6 +45,10 @@ h2{font-size:18px}
 .bpick button{font-size:14px;padding:4px 12px 4px 4px}
 .bpick button img{width:36px;height:36px}
 .collection{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.scrim{grid-template-columns:minmax(0,1fr)}
+.scrim button{width:100%}
+.fuselist{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.fusepair img{width:52px;height:52px}
 .rstages{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
 .rstage{padding:8px 2px;font-size:12px}
 .chores{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -129,3 +133,32 @@ body.xmas .hud{position:sticky;padding-top:16px}
 .xwnum b{font-size:36px;min-width:90px}
 .newsbar{margin:0 0 10px;font-size:13px}
 .newstag{display:none}
+/* ---------- おすすめ練習・チャレンジの日・週の目標・月のまとめ（PC版 growth.js） ---------- */
+/* 今日の練習の行：タイトルの下にボタンをならべる（練習メニューが入ってから、スマホでもこの行が出るようになった） */
+.today .qrow{grid-template-columns:64px minmax(0,1fr) minmax(0,1fr);grid-template-areas:"th t t" "th w p";gap:6px 8px}
+.today .qrow>.qthumb{grid-area:th;width:64px;align-self:center}
+.today .qrow>.t{grid-area:t}
+.today .qrow>:nth-child(3){grid-area:w}
+.today .qrow>:nth-child(4){grid-area:p}
+.today .qrow button{font-size:14px;padding:8px 4px}
+.pick{margin-top:12px}
+.pickhead{flex-wrap:wrap;gap:8px 10px}
+.pickicon{font-size:28px}
+.pickhead small{font-size:13px}
+.pickmenus .qrow{grid-template-columns:44px minmax(0,1fr) 0 108px;gap:8px}
+.pickmenus .qthumb{width:44px;font-size:20px}
+.pickmenus .qrow button{font-size:13px;padding:8px 4px}
+.pickmenus .qrow .t b{white-space:normal;font-size:14.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pickbuddy{flex-wrap:wrap}
+.pickbuddy button{margin-left:auto}
+.gstrip{flex-wrap:wrap;gap:6px 10px;padding:10px 12px;margin-top:12px;border-radius:18px}
+.gstrip .gsi{font-size:28px}
+.gstrip>div{flex:1 1 60%}
+.gstrip button{margin-left:auto}
+.badges{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mrec{grid-template-columns:minmax(0,1fr);gap:12px}
+.mrecbody li{grid-template-columns:26px minmax(0,1fr) auto;gap:2px 8px;padding:6px 8px}
+.mrecbody li b{font-size:17px}
+.mrecbody li small{grid-column:2/-1}
+.mrecap{padding:16px 14px;width:calc(100vw - 16px)}
+.mpraise{font-size:16px}

@@ -48,6 +48,30 @@ const MEASURES = {
   legthrough: { name: '交互レッグスルー', unit: '回', max: 500, category: 'ドリブル', hint: '左右交互のレッグスルーが何回連続でできたかを記録' } };
 const REMOVED_MEASURES = new Set(['pass30', 'jumprope', 'dribble30']);
 const MEASURE_FIRST = 1, MEASURE_PB = 3;
+// 練習試合（1日1回、SPだけ）と 装備の合成（おなじ装備5こ → 1つ上）。core.py と同じ。
+const SCRIMMAGE_SP = 5, FUSE_COUNT = 5;
+// 今日のおすすめ練習・週の目標・チャレンジの日・練習メニュー（core.py と同じ）
+const HOME_CATS = ['基礎体力', 'ドリブル', 'ピボット', 'ディフェンス'], FIELD_CATS = ['シュート', 'パス'], FIELD_DAY = 6;   // シュート・パスは日曜日だけ（月曜日=0）
+const PICK_SP = 2, PICK_START = '2026-12-05';
+const BUDDY_CATS = { rabbit: ['基礎体力', 'ドリブル'], cat: ['シュート', 'パス'], fluff: ['ディフェンス', 'ピボット'] };
+const WEEK_GOAL = 4, WEEK_SP = 5;
+const WEEK_BADGES = [{ weeks: 2, name: 'ルーキー', icon: '🌱', sp: 5 }, { weeks: 4, name: 'レギュラー', icon: '🏅', sp: 10 }, { weeks: 8, name: 'エース', icon: '⭐', sp: 20 }, { weeks: 12, name: 'キャプテン', icon: '👑', sp: 30 }];
+const CHALLENGE_DAY = 5, CHALLENGE_WEEK_SP = 3;
+const BUILTIN_MENUS = [
+  ['menu-stamina-1', '基礎体力', '体幹キープ（プランク）', 'ひじと つまさきで 体を まっすぐ ささえる。30びょう × 3回（あいだに 少し休む）。おしりが 上がったり 下がったり しないように。'],
+  ['menu-stamina-2', '基礎体力', 'その場 もも上げダッシュ', 'その場で もも上げを 20びょう 全力 → 10びょう 休む。これを 4回。うでも しっかり ふる。'],
+  ['menu-dribble-1', 'ドリブル', 'その場ドリブル 右・左 50回ずつ', 'ひざを まげて、こしより ひくく つく。なれたら ボールを 見ないで、前を 見ながら。'],
+  ['menu-dribble-2', 'ドリブル', 'フロントチェンジ 30回', '体の 前で、右→左→右… と つきかえる。ひくく・はやく。'],
+  ['menu-pivot-1', 'ピボット', 'フロントターン・バックターン 左右10回ずつ', 'じくあしを きめて、ボールを しっかり もって まわる。じくあしが うごかないように。'],
+  ['menu-pivot-2', 'ピボット', 'ピボットで ボールを まもる 30びょう', 'おうちの人に ボールを とりに きてもらい、ピボットで まもる。ひとりのときは、まわりを 見ながら まわる。'],
+  ['menu-defense-1', 'ディフェンス', 'ディフェンスの かまえ 30びょう × 3回', 'こしを おとして、手を 広げる。せなかは まっすぐ、かかとは 少し うかせる。'],
+  ['menu-defense-2', 'ディフェンス', 'サイドステップ 10往復', 'かまえたまま、横に すばやく うごく。足を そろえない・クロスしない。'],
+  ['menu-shoot-1', 'シュート', 'ねころびシュート 30回', 'あおむけに ねて、真上に シュートを うつ。ボールが まっすぐ 手に もどってきたら OK。手首を かえす 練習。'],
+  ['menu-shoot-2', 'シュート', 'シュートフォーム 20回（ゴールなし）', 'かがみの 前で、ひざ → ひじ → 手首 の じゅんに のばす。さいごに 手首を かえして ポーズ。'],
+  ['menu-pass-1', 'パス', 'かべパス 30回', 'かべに むかって チェストパス。もどってきた ボールを りょう手で キャッチ。（かべに あてていい ところで）'],
+  ['menu-pass-2', 'パス', 'ひとりキャッチ 30回', 'ボールを 上に なげて、りょう手で しっかり キャッチ。なれたら 手を 1回 たたいてから キャッチ。'],
+];
+const builtinMenus = (have = new Set()) => BUILTIN_MENUS.filter(([i]) => !have.has(i)).map(([id, category, title, memo]) => ({ id, youtube: '', kind: 'menu', title, category, memo, hidden: false }));
 const CHORES = { cooking: { name: '料理', gp: 5, icon: '🍳' }, fold: { name: '洗濯物をたたむ', gp: 4, icon: '👕' }, dishes: { name: '食器洗い', gp: 3, icon: '🍽️' }, toilet: { name: 'トイレ掃除', gp: 3, icon: '🚽' }, bath: { name: '風呂掃除', gp: 3, icon: '🛁' }, hang: { name: '洗濯物を干す', gp: 3, icon: '☀️' }, vacuum: { name: '掃除機かけ', gp: 2, icon: '🧹' }, trash: { name: 'ゴミ出し', gp: 1, icon: '🗑️' } };
 const COACH_STAGES = [
   { need: 0, name: 'ぽっちゃり監督', effect: 'ベンチでおやつ中（効果なし）' },
@@ -106,6 +130,7 @@ function choices(items, weights) {
 function require(ok, msg) { if (!ok) throw new UserError(msg); }
 const integer = (x, lo = 0, hi = 10 ** 9) => typeof x === 'number' && Number.isInteger(x) && lo <= x && x <= hi;
 const validId = x => typeof x === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(x);
+const validMonth = x => typeof x === 'string' && /^20\d\d-(0[1-9]|1[0-2])$/.test(x);
 function datecheck(x) {
   require(typeof x === 'string', '日付が不正です');
   require(/^\d{4}-\d{2}-\d{2}$/.test(x) && iso(parseDate(x)) === x, '日付が不正です');
@@ -114,7 +139,7 @@ function datecheck(x) {
 
 function fresh() {
   return { version: 3, active: 'rabbit', buddies: Object.fromEntries(IDS.map(k => [k, { name: '', started: k === 'rabbit', look: null, equipment: Object.fromEntries(Object.keys(SLOTS).map(s => [s, null])) }])),
-    videos: [], activities: [], matches: [], measures: [], settings: { cutin: true },
+    videos: builtinMenus(), activities: [], matches: [], measures: [], scrimmages: [], settings: { cutin: true },
     game: { sp_spent: 0, draws: 0, legacy_rolls: 0, gear: [], tools: Object.fromEntries(Object.keys(TOOLS).map(k => [k, 0])), gacha_log: [], legacy_board_log: [], choice_draws: 0, exchanged: 0 },
     coach: freshCoach(), run: freshRun(), shoot: freshRun(), battle: freshRun(), xmas: freshXmas() };
 }
@@ -133,6 +158,7 @@ function upgrade(source) {
   }
   if (Array.isArray(d.matches)) d.matches.splice(MAX_MATCHES);
   if (!has(d, 'measures')) d.measures = [];
+  if (!has(d, 'scrimmages')) d.scrimmages = [];
   if (!has(d, 'coach')) d.coach = freshCoach();
   if (isDict(d.coach) && !has(d.coach, 'requests')) d.coach.requests = [];
   if (!has(d, 'run')) d.run = freshRun();
@@ -141,6 +167,7 @@ function upgrade(source) {
   if (!has(d, 'xmas')) d.xmas = freshXmas();
   if (isDict(d.xmas)) for (const [k, v] of Object.entries(freshXmas())) if (!has(d.xmas, k)) d.xmas[k] = v;
   if (Array.isArray(d.measures)) d.measures = d.measures.filter(r => !(isDict(r) && REMOVED_MEASURES.has(r.type)));
+  if (Array.isArray(d.videos)) d.videos.push(...builtinMenus(new Set(d.videos.filter(isDict).map(v => v.id))));
   return validate(d);
 }
 
@@ -160,6 +187,7 @@ function validate(d) {
   require(!has(d.settings, 'video_sort') || validSorts(d.settings.video_sort), '動画の並び順の設定が不正です');
   require(CATS.includes(has(d.settings, 'video_category') ? d.settings.video_category : 'ドリブル'), '動画のカテゴリー設定が不正です');
   require(['xmas_snow', 'santa_hat'].every(k => typeof (has(d.settings, k) ? d.settings[k] : true) === 'boolean'), '設定が不正です');
+  require(!has(d.settings, 'recap_seen') || d.settings.recap_seen === '' || validMonth(d.settings.recap_seen), '設定が不正です');   // まとめを出した いちばん新しい月
   const x = d.xmas; require(isDict(x) && sameKeys(x, Object.keys(freshXmas())) && typeof x.hat === 'boolean' && ['opened', 'wish', 'letter', 'battle'].every(k => isDict(x[k])), 'クリスマスのデータが不正です');
   const year = y => /^20\d\d$/.test(y);
   for (const [y, days] of Object.entries(x.opened)) require(year(y) && Array.isArray(days) && new Set(days).size === days.length && days.every(n => integer(n, 1, XMAS_LAST)), 'クリスマスのデータが不正です');
@@ -168,7 +196,11 @@ function validate(d) {
   require(x.free === '' || datecheck(x.free), 'クリスマスステージのデータが不正です');
   require(typeof x.santa === 'string' && (x.santa === '' || year(x.santa)), 'クリスマスのデータが不正です');
   const xb = x.battle; require(sameKeys(xb, ['score', 'stars', 'plays']) && integer(xb.score, 0, RUN_MAX_SCORE) && integer(xb.stars, 0, 3) && integer(xb.plays), 'クリスマスステージのデータが不正です');
-  for (const key of ['videos', 'activities', 'matches', 'measures']) require(Array.isArray(d[key]) && d[key].length <= 100000, '記録の形式・件数が不正です');
+  for (const key of ['videos', 'activities', 'matches', 'measures', 'scrimmages']) require(Array.isArray(d[key]) && d[key].length <= 100000, '記録の形式・件数が不正です');
+  const sids = new Set(), sdays = new Set();
+  for (const r of d.scrimmages) {
+    require(isDict(r) && sameKeys(r, ['id', 'date']) && validId(r.id) && !sids.has(r.id) && !sdays.has(r.date), '練習試合の記録が不正です'); datecheck(r.date); sids.add(r.id); sdays.add(r.date);
+  }
   const mids = new Set();
   for (const r of d.measures) {
     require(isDict(r) && validId(r.id) && !mids.has(r.id) && has(MEASURES, r.type) && integer(r.value, 0, MEASURES[r.type].max), 'チャレンジ記録が不正です'); mids.add(r.id); datecheck(r.date);
@@ -261,8 +293,107 @@ function measureFlags(d) {
   return [flags, bonus];
 }
 function economy(d) {
-  const exchanged = d.game.exchanged || 0, mb = measureFlags(d)[1], xb = xmasBonus(d), earned = sum(d.activities.map(xpValue)) + exchanged + mb + xb, balance = earned - d.game.sp_spent;
-  return { earned, exchanged, measure_bonus: mb, xmas_bonus: xb, spent: d.game.sp_spent, balance, available: Math.max(0, balance), debt: Math.max(0, -balance) };
+  const exchanged = d.game.exchanged || 0, mb = measureFlags(d)[1], xb = xmasBonus(d), sb = SCRIMMAGE_SP * d.scrimmages.length, pb = pickBonus(d), w = weekGoal(d), cw = challengeWeek(d);
+  const earned = sum(d.activities.map(xpValue)) + exchanged + mb + xb + sb + pb + w.sp + w.badge_sp + cw.sp, balance = earned - d.game.sp_spent;
+  return { earned, exchanged, measure_bonus: mb, xmas_bonus: xb, scrimmage_bonus: sb, pick_bonus: pb, week_bonus: w.sp, badge_bonus: w.badge_sp, challenge_week_bonus: cw.sp,
+    spent: d.game.sp_spent, balance, available: Math.max(0, balance), debt: Math.max(0, -balance) };
+}
+
+// ---------- おすすめ練習・週の目標・チャレンジの日・月のまとめ：記録から毎回計算する（core.py と同じ） ----------
+const dayNum = ds => { const [y, m, d] = ds.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };   // 1970-01-01 からの日数
+// {日付: その日に練習したカテゴリー}：練習とチャレンジの記録（「見た」と練習試合は入れない）
+function practicedCats(d) {
+  const per = {};
+  for (const a of d.activities) if (a.type === 'practice') (per[a.date] ||= new Set()).add(a.category);
+  for (const r of d.measures) (per[r.date] ||= new Set()).add(MEASURES[r.type].category);
+  return per;
+}
+// 週の目標・月のまとめで数える日：練習・チャレンジの記録・練習試合のある日
+const practiceDates = d => new Set([...Object.keys(practicedCats(d)), ...d.scrimmages.map(r => r.date)]);
+// PICK_START から until までの、日ごとの おすすめ練習 {日付: カテゴリー}。その日より前の記録だけを見る
+function picks(d, until, per = practicedCats(d)) {
+  const last = {}, out = {};
+  for (const ds of Object.keys(per).sort()) if (ds < PICK_START) for (const c of per[ds]) last[c] = ds;
+  for (let day = parseDate(PICK_START), end = parseDate(until); day <= end; day = addDays(day, 1)) {
+    const ds = iso(day), cands = weekday(day) === FIELD_DAY ? FIELD_CATS : HOME_CATS, turn = dayNum(ds), n = cands.length;
+    const key = (c, i) => [has(last, c) ? last[c] : '', (((i - turn) % n) + n) % n];
+    let best = null, bk = null;
+    cands.forEach((c, i) => { const k = key(c, i); if (best === null || k[0] < bk[0] || (k[0] === bk[0] && k[1] < bk[1])) { best = c; bk = k; } });
+    out[ds] = best;
+    for (const c of per[ds] || []) last[c] = ds;
+  }
+  return out;
+}
+function pickBonus(d) {
+  const per = practicedCats(d);
+  return PICK_SP * Object.entries(picks(d, today(), per)).filter(([ds, c]) => per[ds] && per[ds].has(c)).length;
+}
+// 週の目標。今週は 目標にとどいたら数え、とどかなくても れんぞくは切れない（監督の週と同じ）
+function weekGoal(d, nowD = new Date()) {
+  const days = practiceDates(d), mon = addDays(nowD, -weekday(nowD));
+  const count = start => Array.from({ length: 7 }, (_, i) => days.has(iso(addDays(start, i)))).filter(Boolean).length, ok = [];
+  if (days.size) {
+    const first = parseDate([...days].sort()[0]);
+    for (let start = addDays(first, -weekday(first)); start <= mon; start = addDays(start, 7)) ok.push(count(start) >= WEEK_GOAL);
+  }
+  let best = 0, run = 0;
+  for (const x of ok) { run = x ? run + 1 : 0; best = Math.max(best, run); }
+  let cur = 0;
+  for (const x of [...(ok.length && ok[ok.length - 1] ? ok : ok.slice(0, -1))].reverse()) { if (!x) break; cur++; }
+  const badges = WEEK_BADGES.map(b => ({ ...b, earned: best >= b.weeks })), thisWeek = count(mon), met = ok.filter(Boolean).length;
+  return { goal: WEEK_GOAL, this_week: thisWeek, done: thisWeek >= WEEK_GOAL, current: cur, best, met, weeks: ok.slice(-12),
+    badges, sp: WEEK_SP * met, badge_sp: sum(badges.filter(b => b.earned).map(b => b.sp)) };
+}
+const monday = ds => { const day = parseDate(ds); return iso(addDays(day, -weekday(day))); };
+// チャレンジの日：チャレンジを記録した週（1週に CHALLENGE_WEEK_SP）と、今日 声をかけるか
+function challengeWeek(d, nowD = new Date()) {
+  const weeks = new Set(d.measures.map(r => monday(r.date))), done = weeks.has(monday(iso(nowD)));
+  return { done, day: CHALLENGE_DAY, remind: !done && weekday(nowD) >= CHALLENGE_DAY, weeks: weeks.size, sp: CHALLENGE_WEEK_SP * weeks.size };
+}
+const monthLast = month => { const [y, m] = month.split('-').map(Number); return new Date(y, m, 0); };
+const prevMonth = month => { const [y, m] = month.split('-').map(Number); return `${y - (m === 1 ? 1 : 0)}-${pad((m + 10) % 12 + 1)}`; };
+const recordMonths = d => new Set(['activities', 'measures', 'scrimmages'].flatMap(k => d[k].map(r => r.date.slice(0, 7))));
+// 「きみの○月」：ひと月（今月は今日まで）
+function monthRecap(d, month, nowD = new Date()) {
+  const start = month + '-01', lastD = monthLast(month), endS = iso(lastD) < iso(nowD) ? iso(lastD) : iso(nowD), inside = ds => start <= ds && ds <= endS;
+  const dates = practiceDates(d), per = practicedCats(d);
+  const counts = Object.fromEntries(CATS.map(c => [c, d.activities.filter(a => a.type === 'practice' && a.category === c && inside(a.date)).length]));
+  const challenges = [], buddies = [];
+  for (const typ of Object.keys(MEASURES)) {
+    const got = d.measures.filter(r => r.type === typ && inside(r.date)).map(r => r.value), pre = d.measures.filter(r => r.type === typ && r.date < start).map(r => r.value);
+    if (got.length) challenges.push({ type: typ, before: pre.length ? Math.max(...pre) : null, best: Math.max(...got) });
+  }
+  for (const k of IDS) {
+    const xp = cond => sum(d.activities.filter(a => a.buddy === k && cond(a)).map(xpValue));
+    const a = 1 + Math.floor(xp(x => x.date < start) / 20), b = 1 + Math.floor(xp(x => x.date <= endS) / 20);
+    if (d.buddies[k].started && (b > a || d.activities.some(x => x.buddy === k && inside(x.date)))) buddies.push({ buddy: k, from: a, to: b });
+  }
+  let weeks = 0;   // その月に終わる週（今週は 目標にとどいたら）
+  const first = parseDate(start);
+  for (let sun = addDays(first, (6 - weekday(first)) % 7); sun <= lastD; sun = addDays(sun, 7))
+    if (Array.from({ length: 7 }, (_, i) => dates.has(iso(addDays(sun, -i)))).filter(Boolean).length >= WEEK_GOAL) weeks++;
+  const pk = endS >= PICK_START ? picks(d, endS, per) : {};
+  let top = null;
+  for (const c of CATS) if (counts[c] && (top === null || counts[c] > counts[top])) top = c;
+  const pm = prevMonth(month);
+  return { month, start, end: endS, partial: endS < iso(lastD), days: [...dates].filter(inside).length, prev_days: [...dates].filter(ds => ds.startsWith(pm)).length,
+    practices: sum(Object.values(counts)), counts, top, watched: d.activities.filter(a => a.type === 'watch' && inside(a.date)).length,
+    scrimmages: d.scrimmages.filter(r => inside(r.date)).length, challenges, buddies, weeks,
+    picks: Object.entries(pk).filter(([ds, c]) => inside(ds) && per[ds] && per[ds].has(c)).length, chores: d.coach.chores.filter(r => inside(r.date)).length };
+}
+// ホームと記録の画面に出すもの：今日の おすすめ練習（と14日分）・週の目標・チャレンジの週・月のまとめ（新しい順・12か月まで）・いま出す まとめ
+function growth(d, nowD = new Date()) {
+  const ds = iso(nowD), per = practicedCats(d), pk = picks(d, ds, per), cat = pk[ds] || null;
+  let pick = null;
+  if (cat) {
+    const last = Object.keys(per).filter(x => per[x].has(cat) && x < ds).sort().pop() || null;
+    pick = { date: ds, category: cat, done: !!(per[ds] && per[ds].has(cat)), last, since: last ? Math.round(dayNum(ds) - dayNum(last)) : null,
+      field: weekday(nowD) === FIELD_DAY, buddy: Object.keys(BUDDY_CATS).find(k => BUDDY_CATS[k].includes(cat)) };
+  }
+  const month = ds.slice(0, 7), have = recordMonths(d), prev = prevMonth(month), seen = has(d.settings, 'recap_seen') ? d.settings.recap_seen : '';
+  const months = [...new Set([...[...have].filter(m => m <= month), month])].sort().reverse().slice(0, 12).map(m => monthRecap(d, m, nowD));
+  return { pick, picks: Object.keys(pk).sort().slice(-14).map(x => ({ date: x, category: pk[x], done: !!(per[x] && per[x].has(pk[x])) })), week: weekGoal(d, nowD),
+    challenge: challengeWeek(d, nowD), months, recap: have.has(prev) && seen < prev ? prev : null };
 }
 
 // ---------- クリスマス：記録から毎回計算する（core.py の xmas_* と同じ） ----------
@@ -278,6 +409,7 @@ function xmasDays(d, year) {
   const pre = `${year}-12-`, per = {}, seen = new Set();
   for (const a of d.activities) if (a.type === 'practice' && a.date.startsWith(pre)) (per[a.date] ||= []).push(a.category);
   for (const r of d.measures) { const k = r.date + '\u0000' + r.type; if (r.date.startsWith(pre) && !seen.has(k)) { seen.add(k); (per[r.date] ||= []).push(MEASURES[r.type].category); } }
+  for (const r of d.scrimmages) if (r.date.startsWith(pre)) (per[r.date] ||= []).push("SUN's");   // 練習試合は SUN's の練習1つ
   return per;
 }
 // あけられるまど：{まど: null（その日の練習）か ほりだした日}。2つ練習した日は、いちばん古いうまったまどを1つほりだす
@@ -291,10 +423,11 @@ function xmasUnlocked(per, year, last) {
   return out;
 }
 function xmasTree(d, per, year, last) {
-  const six = CATS.slice(0, 6), counts = Object.fromEntries(CATS.map(c => [c, 0])), ornaments = [], orders = {};
+  // サンタ指令は PICK_START から その日の おすすめ練習（それより前は ツリーにいちばん少ない色）
+  const six = CATS.slice(0, 6), counts = Object.fromEntries(CATS.map(c => [c, 0])), ornaments = [], orders = {}, pk = picks(d, dec(year, Math.min(last, XMAS_LAST)));
   for (let day = 1; day <= Math.min(last, XMAS_LAST); day++) {
     const done = per[dec(year, day)] || [];
-    const low = Math.min(...six.map(c => counts[c])), ask = six.filter(c => counts[c] === low), want = ask[day % ask.length];   // 指令はその日より前を見る
+    const low = Math.min(...six.map(c => counts[c])), ask = six.filter(c => counts[c] === low), want = pk[dec(year, day)] || ask[day % ask.length];   // 指令はその日より前を見る
     for (const c of done) { counts[c]++; ornaments.push(c); }
     orders[day] = { category: want, done: done.includes(want) };
     if (done.includes(want)) ornaments.push('gold');
@@ -309,7 +442,7 @@ function xmasWish(d, year) {
   const vals = d.measures.filter(r => r.type === w.type).map(r => r.value);
   return { ...w, done: hits.length > 0, done_on: hits.length ? hits[0] : null, best: vals.length ? Math.max(...vals) : null };
 }
-const practicedToday = d => { const t = today(); return d.activities.some(a => a.date === t && a.type === 'practice') || d.measures.some(r => r.date === t); };
+const practicedToday = d => { const t = today(); return d.activities.some(a => a.date === t && a.type === 'practice') || d.measures.some(r => r.date === t) || d.scrimmages.some(r => r.date === t); };
 const xmasFree = d => new Date().getMonth() === 11 && d.xmas.free !== today() && practicedToday(d);   // 練習した日はクリスマスステージ1回むりょう
 function xmasBonus(d) {
   const n = new Date(), Y = n.getFullYear(); let total = 0;
@@ -465,8 +598,8 @@ function view() {
   const data = clone({ ...STATE, coach: { ...STATE.coach, password: null } });
   const manager = { has_password: STATE.coach.password !== null, open: managerOpen(), seconds: Math.max(0, Math.trunc(MANAGER.until - now())) };
   return { data, coach: coach(STATE), manager, stats: Object.fromEntries(IDS.map(k => [k, stats(STATE, k)])), economy: economy(STATE), measures: { flags, bonus },
-    enemies: ENEMIES.map((e, i) => ({ ...clone(e), team: enemyTeam(i) })), match: m, xmas: xmas(STATE),
-    catalog: clone({ xmas: { sp: XMAS_SP, star_sp: XMAS_STAR_SP, star_need: XMAS_STAR_NEED, set_bonus: XMAS_SET_BONUS, last: XMAS_LAST, wish_sp: XMAS_WISH_SP, letter_max: XMAS_LETTER_MAX, battle_stage: XMAS_BATTLE_STAGE }, gear: GEAR, tools: TOOLS, slots: SLOTS, stats: STAT_LABELS, skills: SKILLS, categories: CATS, gacha_cost: GACHA_COST, multi_count: MULTI_COUNT, multi_min_tier: MULTI_MIN_TIER, gacha_weights: GACHA_WEIGHTS, gacha_tool_rate: GACHA_TOOL_RATE, gear_tiers: GEAR_TIERS, measures: MEASURES, measure_bonus: { first: MEASURE_FIRST, pb: MEASURE_PB }, chores: CHORES, coach_stages: COACH_STAGES, coach_quota: COACH_WEEKLY_QUOTA, coach_cap: COACH_DAILY_CAP, coach_per_level: COACH_PER_LEVEL, win_gp: WIN_GP, run_cost: RUN_COST, battle_tools: BATTLE_TOOLS, run_stages: RUN_STAGES, request_gp: REQUEST_GP, request_days: REQUEST_DAYS, requests_per_day: REQUESTS_PER_DAY, badges: BADGES }) };
+    enemies: ENEMIES.map((e, i) => ({ ...clone(e), team: enemyTeam(i) })), match: m, xmas: xmas(STATE), growth: growth(STATE),
+    catalog: clone({ pick_sp: PICK_SP, home_cats: HOME_CATS, field_cats: FIELD_CATS, field_day: FIELD_DAY, buddy_cats: BUDDY_CATS, week_goal: WEEK_GOAL, week_sp: WEEK_SP, week_badges: WEEK_BADGES, challenge_day: CHALLENGE_DAY, challenge_week_sp: CHALLENGE_WEEK_SP, xmas: { sp: XMAS_SP, star_sp: XMAS_STAR_SP, star_need: XMAS_STAR_NEED, set_bonus: XMAS_SET_BONUS, last: XMAS_LAST, wish_sp: XMAS_WISH_SP, letter_max: XMAS_LETTER_MAX, battle_stage: XMAS_BATTLE_STAGE }, gear: GEAR, tools: TOOLS, slots: SLOTS, stats: STAT_LABELS, skills: SKILLS, categories: CATS, gacha_cost: GACHA_COST, multi_count: MULTI_COUNT, multi_min_tier: MULTI_MIN_TIER, gacha_weights: GACHA_WEIGHTS, gacha_tool_rate: GACHA_TOOL_RATE, gear_tiers: GEAR_TIERS, measures: MEASURES, measure_bonus: { first: MEASURE_FIRST, pb: MEASURE_PB }, scrimmage_sp: SCRIMMAGE_SP, fuse_count: FUSE_COUNT, chores: CHORES, coach_stages: COACH_STAGES, coach_quota: COACH_WEEKLY_QUOTA, coach_cap: COACH_DAILY_CAP, coach_per_level: COACH_PER_LEVEL, win_gp: WIN_GP, run_cost: RUN_COST, battle_tools: BATTLE_TOOLS, run_stages: RUN_STAGES, request_gp: REQUEST_GP, request_days: REQUEST_DAYS, requests_per_day: REQUESTS_PER_DAY, badges: BADGES }) };
 }
 function parseVideo(url) {
   require(typeof url === 'string', 'YouTubeのURLを入力してください');
@@ -538,6 +671,14 @@ async function action(p, save) {
     event = { type: 'record', flag: flag || null, gain };
   } else if (kind === 'unmeasure') {
     require(d.measures.some(r => r.id === p.id), '記録が見つかりません'); d.measures = d.measures.filter(r => r.id !== p.id); message = '記録を取り消しました。SPを再計算しました';
+  } else if (kind === 'scrimmage') {
+    const date = datecheck(p.date); require(!d.scrimmages.some(r => r.date === date), 'この日の練習試合は もう記録したよ');
+    const r = { id: uid(), date }; d.scrimmages.push(r); message = `練習試合おつかれさま！ SP＋${SCRIMMAGE_SP}`; event = { type: 'scrimmage', id: r.id, gain: SCRIMMAGE_SP };
+  } else if (kind === 'unscrimmage') {
+    require(d.scrimmages.some(r => r.id === p.id), '記録が見つかりません'); d.scrimmages = d.scrimmages.filter(r => r.id !== p.id); message = '練習試合の記録を取り消しました。SPを再計算しました';
+  } else if (kind === 'recap_seen') {
+    const month = p.month; require(validMonth(month) && month < today().slice(0, 7), '月が不正です');
+    const seen = has(d.settings, 'recap_seen') ? d.settings.recap_seen : ''; d.settings.recap_seen = month > seen ? month : seen; message = '';
   } else if (kind === 'look') {
     const k = p.buddy, look = p.look ?? null; require(IDS.includes(k), '相棒を選んでください'); require(look === null || (integer(look, 1, stats(d, k).stage)), 'まだ解放されていない姿です');
     d.buddies[k].look = look; message = '見た目を変更しました';
@@ -668,6 +809,22 @@ async function action(p, save) {
     require(ids.every(x => has(items, x)), '装備が見つかりません'); require(!ids.some(x => worn.has(x)), '装備中のものは交換できません。先に外してください');
     require(!ids.some(x => GEAR[items[x].key].limited), 'クリスマス限定の装備は交換できません');
     const gained = sum(ids.map(x => GEAR[items[x].key].tier)), drop = new Set(ids); g.gear = g.gear.filter(i => !drop.has(i.id)); g.exchanged = (g.exchanged || 0) + gained; message = `${ids.length}個の装備を交換しました。SP＋${gained}`;
+  } else if (kind === 'fuse') {
+    require(!playing, '試合中は合成できません'); const key = p.key; require(typeof key === 'string' && has(GEAR, key), '合成する装備を選んでください'); const t = GEAR[key];
+    require(!t.limited, 'クリスマス限定の装備は合成できません'); require(t.tier < GEAR_TIERS.length, `${t.name}は いちばん上の装備だよ`);
+    const g = d.game, newKey = `${t.slot}_${t.tier + 1}`, wearer = new Map();
+    for (const [k, b] of Object.entries(d.buddies)) for (const x of Object.values(b.equipment)) if (x) wearer.set(x, k);
+    const same = g.gear.filter(i => i.key === key), free = same.filter(i => !wearer.has(i.id));
+    require(same.length >= FUSE_COUNT, `${t.name}が${FUSE_COUNT}こ必要だよ（いま${same.length}こ）`);
+    require(free.length >= FUSE_COUNT - 1, `装備中の${t.name}を外してね（合成に使えるのは、装備中のもの1こまで）`);
+    const use = free.slice(0, FUSE_COUNT); let heir = null;
+    if (use.length < FUSE_COUNT) {   // one worn piece is needed: the active buddy's first, and the new piece goes on that buddy
+      const worn = same.filter(i => wearer.has(i.id)), w = worn.find(i => wearer.get(i.id) === d.active) || worn[0]; use.push(w); heir = wearer.get(w.id);
+    }
+    const drop = new Set(use.map(i => i.id)), isnew = !g.gear.some(i => i.key === newKey), item = { id: uid(), key: newKey };
+    g.gear = [...g.gear.filter(i => !drop.has(i.id)), item];
+    if (heir) d.buddies[heir].equipment[t.slot] = item.id;
+    message = ''; event = { type: 'fuse', from: key, key: newKey, new: isnew, buddy: heir };
   } else if (kind === 'xmas_wish') {
     const n = new Date(); require(n.getMonth() === 11 && n.getDate() <= XMAS_LAST, 'サンタへのおねがいは、12月25日までに決めてね');
     const cur = xmasWish(d, n.getFullYear()); require(!(cur && cur.done), 'おねがいは もう かなったよ！');

@@ -592,3 +592,107 @@ em.good{font-style:normal;color:#1f8a48;font-weight:900}em.bad{font-style:normal
 .newsitem h3 small{font-size:12px;color:var(--muted);font-weight:normal;margin-left:6px}
 .newsitem ul{margin:0;padding-left:20px}
 .newsitem li{margin:2px 0}
+
+/* ---------- 練習試合 (home) ---------- */
+.scrim{margin-top:10px;background:#eef5ff;border-radius:var(--r-md);padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+.scrim b{display:block;font-size:16px}
+.scrim small{display:block;color:var(--muted);font-size:13px;line-height:1.4}
+.scrim button{font-size:16px;padding:10px 18px}
+.week .d .gm{font-size:20px}
+.week .d .g{position:absolute;left:-2px;bottom:-4px;font-size:13px}
+
+/* ---------- 装備の合成 (buddy) ---------- */
+.fuseready{margin:-4px 0 10px;font-weight:800;color:var(--orange-d)}
+.fuselist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-bottom:8px}
+.fuse{border:2px solid #ece6dd;border-radius:16px;padding:12px;background:#fff;display:flex;flex-direction:column;gap:3px}
+.fuse.ok{border-color:var(--gold);background:#fffbe9;box-shadow:0 0 0 3px #fff1b8}
+.fuse .rarity{font-size:13px}
+.fusepair{display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:4px}
+.fusepair img{width:64px;height:64px;object-fit:contain}
+.fusepair i{font-style:normal;font-size:22px;color:var(--muted)}
+.fusefrom{position:relative}
+.fusefrom em{position:absolute;right:-6px;bottom:-2px;font-style:normal;font-weight:900;font-size:14px;background:var(--navy);color:#fff;border-radius:8px;padding:0 5px}
+.fuseto img{filter:drop-shadow(0 0 6px #ffd84a)}
+.fuse:not(.ok) .fuseto img{filter:grayscale(.85) opacity(.55)}
+.fusenext{font-size:14px;color:var(--muted)}
+.fusecount{font-size:13px;color:var(--muted)}
+.fusecount b{font-size:16px;color:var(--ink)}
+.fuse button{margin-top:6px}
+
+/* the fusion effect: five pieces spiral into one, a flash, then the new piece */
+.fusefx{position:relative;display:grid;place-items:center}
+.fusefx>*{grid-area:1/1}
+.fring{position:relative;width:min(420px,90vw);height:min(420px,90vw);pointer-events:none}
+.fring img{position:absolute;left:50%;top:50%;width:96px;height:96px;margin:-48px 0 0 -48px;object-fit:contain;mix-blend-mode:multiply;opacity:0;transform:rotate(var(--a)) translateX(150px) rotate(calc(-1 * var(--a)))}
+@media (prefers-reduced-motion:no-preference){
+  .fring img{animation:fuseGather 1.4s cubic-bezier(.5,0,.8,.4) forwards}
+  .fusefx .evoflash{animation:flash .7s 1.25s forwards}
+  .fusefx .gres{animation-delay:1.45s}
+  .fusefx .gres img{animation-delay:1.55s}
+  .fuserays{animation:spin 14s linear infinite,fuseIn .5s 1.45s both}
+}
+@keyframes fuseGather{
+  0%{opacity:0;transform:rotate(var(--a)) translateX(150px) rotate(calc(-1 * var(--a))) scale(.6)}
+  15%{opacity:1;transform:rotate(var(--a)) translateX(150px) rotate(calc(-1 * var(--a))) scale(1)}
+  85%{opacity:1}
+  100%{opacity:0;transform:rotate(calc(var(--a) + 360deg)) translateX(0) rotate(calc(-1 * var(--a) - 360deg)) scale(.3)}
+}
+@keyframes fuseIn{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.fring{display:none}}
+
+/* gacha result: the fusion notice */
+.gfuse{margin:8px auto 10px;padding:8px 14px;max-width:460px;border-radius:14px;background:#fffbe6;border:2px solid #ffd84a;color:#8a5a00;font-weight:800;font-size:15px}
+.gfuse p{margin:2px 0}
+/* ===== 今日のおすすめ練習・チャレンジの日・週の目標・月のまとめ (growth.js) ===== */
+.pick{margin-top:20px;border-left:6px solid var(--c)}
+.pick.done{background:linear-gradient(90deg,var(--green-l),var(--panel) 45%)}
+.pickhead{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.pickicon{font-size:34px;line-height:1}
+.pickhead>div{flex:1;min-width:0}
+.pickhead h2{margin:0 0 2px}
+.pickcat{color:var(--c);font-size:1.15em}
+.pickhead small{color:var(--muted);font-size:13.5px}
+.pickhead small b{color:var(--orange-d)}
+.pickdone{flex:none;background:var(--green-l);color:var(--green);font-weight:900;border-radius:999px;padding:6px 14px;white-space:nowrap}
+.picknote{margin:6px 0;font-size:13.5px;background:#f4f7fc;border-radius:10px;padding:6px 12px}
+.picknote.xm{background:#fff1f1}
+.pickmenus .qrow{grid-template-columns:64px minmax(0,1fr) 0 160px}
+.pickmenus .qthumb{width:64px;font-size:26px}
+.pickmenus span.qthumb{display:grid}
+.pickmemo{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.pickbuddy{display:flex;align-items:center;gap:10px;margin-top:10px;padding:8px 12px;border-radius:12px;background:#fff8ef;font-size:14px}
+.pickbuddy img{width:44px;height:44px;object-fit:contain;mix-blend-mode:multiply;flex:none}
+.pickbuddy span{flex:1;min-width:0}
+.pickbuddy small{color:var(--muted)}
+.pickbuddy button{flex:none;padding:6px 14px;font-size:14px;min-height:38px}
+.gstrip{display:flex;align-items:center;gap:14px;margin-top:20px;padding:12px 18px;border-radius:var(--r-lg);background:linear-gradient(90deg,#eef5ff,#fff);border:2px solid #bcd6ff;box-shadow:var(--shadow)}
+.gsi{font-size:34px;line-height:1}
+.gstrip>div{flex:1;min-width:0}
+.gstrip b{display:block;font-size:17px;color:#1d5fbf}
+.gstrip small{font-size:13px}
+.week .d.st-other{background:#e3ecff}
+.wgoal{max-width:460px;height:12px}
+.wline{margin:8px 0 0;font-size:14px}
+.wline b{color:var(--orange-d);font-size:17px}
+.wline b.ok{color:var(--green);font-size:14px}
+.wdots{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 14px}
+.wdots small{margin-right:4px}
+.wdot{width:26px;height:26px;border-radius:50%;background:#f1e7da;display:grid;place-items:center;font-size:13px;font-weight:900;color:#fff}
+.wdot.ok{background:var(--green)}
+.wdot.now{box-shadow:0 0 0 2px var(--orange)}
+.mrec{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:22px;align-items:start}
+.mrecbars h3{margin:0 0 8px;font-size:15px}
+.mbar{display:grid;grid-template-columns:88px minmax(0,1fr) 34px;align-items:center;gap:8px;font-size:13.5px;margin:6px 0}
+.mbar>div{height:14px;background:var(--soft);border-radius:8px;overflow:hidden}
+.mbar i{display:block;height:100%;border-radius:8px}
+.mbar b{text-align:right}
+.mrecbody ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.mrecbody li{display:grid;grid-template-columns:30px 140px auto 1fr;align-items:baseline;gap:8px;padding:6px 10px;border-radius:10px;background:#fbf7f1}
+.mrecbody li span{font-size:19px}
+.mrecbody li em{font-style:normal;color:var(--muted);font-size:14px}
+.mrecbody li b{font-size:19px}
+.mrecbody li small{color:var(--green);font-weight:700}
+.mpraise{font-size:18px;font-weight:900;color:var(--orange-d);margin:12px 0 4px}
+.mpraise small{font-size:14px;color:var(--ink)}
+.mrecap{position:relative;cursor:default;background:#fff;border-radius:28px;padding:22px 26px;box-shadow:0 0 0 5px var(--orange),0 20px 60px #6b4a2440;width:min(900px,94vw);max-height:92vh;overflow:auto}
+.mrecap>h2{margin:0 0 14px;color:var(--orange-d)}

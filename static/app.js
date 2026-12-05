@@ -25,6 +25,7 @@ function render() {
   hud();
   ({ home, practice, buddy, play, gacha, record, settings, manager })[tab]();
   xmasSantaCheck();
+  monthRecapCheck();
 }
 function goTab(to, sub) {
   if (busy) return;
@@ -83,7 +84,7 @@ function playTabs() {
   return `<div class="gamepick">${games.map(([k, i, t, d, n, ok]) => `<button data-pltab="${k}" class="${k === playTab ? 'on' : ''}">
     <i>${i}</i><span><b>${t}</b><small>${d}</small><em class="${ok ? '' : 'short'}">${n}</em></span></button>`).join('')}</div>`;
 }
-const recordTabs = () => seg('rtab', recordTab, [['calendar', '📅 カレンダー'], ['activities', '📝 練習・視聴'], ['matches', '🏆 試合'], ...(S.xmas?.years?.length ? [['xmas', '🎄 クリスマス']] : [])]);
+const recordTabs = () => seg('rtab', recordTab, [['calendar', '📅 カレンダー'], ['growth', '📈 ふりかえり'], ['activities', '📝 練習・視聴'], ['matches', '🏆 試合'], ...(S.xmas?.years?.length ? [['xmas', '🎄 クリスマス']] : [])]);
 
 /* ================= Rewards and quick undo ================= */
 // Called by act() after every successful action. Returning true suppresses the plain toast.
@@ -101,7 +102,7 @@ function onActed(action, before, next) {
       if (!reduceMotion.matches) confetti();
     } else if (!skillUps.length) reward(image(k), `＋${xp}`, '経験値とSPをゲット！');
     for (const s of skillUps) celebrate(() => skillFx(k, s, n.skills[s]));
-    const news = xmasNews(before, next);
+    const news = [growthNews(before, next), xmasNews(before, next)].filter(Boolean).join('　');
     if (news) tell(news);
     celebrate(() => offerUndo(`${added.type === 'watch' ? '視聴' : '練習'}を記録しました`, () => act('undo', { id: added.id })));
     if (playerId && $('playerActs')) playerButtons();
@@ -111,10 +112,21 @@ function onActed(action, before, next) {
     const known = new Set(before.data.measures.map(r => r.id));
     const added = next.data.measures.find(r => !known.has(r.id));
     if (added) offerUndo('チャレンジを記録しました', () => act('unmeasure', { id: added.id }));
-    const news = xmasNews(before, next);
+    const news = [growthNews(before, next), xmasNews(before, next)].filter(Boolean).join('　');
     if (news) { tell(next.message + '　' + news); return true; }
     return false;
   }
+  if (action === 'scrimmage') {
+    const k = next.data.active;
+    reward(image(k), `SP＋${next.event.gain}`, '練習試合おつかれさま！', true);
+    if (!reduceMotion.matches) confetti();
+    offerUndo('練習試合を記録しました', () => act('unscrimmage', { id: next.event.id }));
+    const news = [growthNews(before, next), xmasNews(before, next)].filter(Boolean).join('　');   // in December a 練習試合 also opens the day's window
+    if (news) tell(news);
+    return true;
+  }
+  if (action === 'fuse') { celebrate(() => fuseFx(next.event)); return true; }
+  if (action === 'recap_seen') return true;
   if (action === 'xmas_open') {
     celebrate(() => xmasOpenFx(next.event));
     if (next.xmas?.now?.secret && !before.xmas?.now?.secret) celebrate(xmasSecretFx);   // the 10th window
@@ -138,7 +150,7 @@ function onActed(action, before, next) {
   }
   if (action === 'request') { reward(coachImg(next.coach.look), '🙏', next.message); return true; }
   if (action === 'chore_undo') { hideUndo(); tell('取り消しました'); return true; }
-  if (action === 'undo' || action === 'unmeasure') {
+  if (action === 'undo' || action === 'unmeasure' || action === 'unscrimmage') {
     hideUndo();
     tell('取り消しました');
     return true;
@@ -178,7 +190,7 @@ function nextGoals(k) {
 function bubbleText(k) {
   const did = S.data.activities.some(a => a.date === today() && a.type === 'practice' && a.buddy === k);
   const g = nextGoals(k)[0];
-  const head = did ? '今日も練習したね！ すごい！' : '今日も一緒にがんばろう！';
+  const pk = S.growth?.pick, head = did ? '今日も練習したね！ すごい！' : pk && !pk.done ? `今日の おすすめは「${pk.category}」だよ！` : '今日も一緒にがんばろう！';
   if (!g) return [head, 'ぜんぶの技が★★★！ 最強だね！'];
   return [head, `あと${g.left}日${g.cat}を練習すると「${g.skill}」が${g.rank === 1 ? '使えるようになる' : '★' + g.rank + 'になる'}よ`];
 }
@@ -227,8 +239,10 @@ function home() {
         <div class="chips">${cats.map(c => `<button class="chip ${c === category ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
         <button class="primary go" id="practiceNoVideo">${esc(category)}を練習した！ ＋5</button>
       </div>
+      ${scrimBox()}
     </section>
   </div>
+  ${challengeStrip()}${pickCard()}
   ${xmasHome()}
   <div class="row3">
     ${weekCard()}
@@ -238,8 +252,19 @@ function home() {
   wiredate();
   $('date').onchange = e => { date = e.target.value || today(); home(); };
   $('practiceNoVideo').onclick = () => act('record', { type: 'practice', video: null, category, date });
+  $('scrimBtn').onclick = () => act('scrimmage', { date });
   document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { category = b.dataset.cat; home(); });
   $('coachMini').onclick = () => goTab('manager');
+}
+// 練習試合: on a game day there is no time to practice, so one press gives SP (no XP). Once a day.
+const scrimOn = ds => (S.data.scrimmages || []).find(r => r.date === ds);
+function scrimBox() {
+  const done = scrimOn(date), sp = S.catalog.scrimmage_sp;
+  return `<div class="scrim"><div><b>🏆 試合の日は こっち</b><small>練習する時間がなかった日も、試合をがんばったら SP＋${sp}${S.xmas?.season ? '。12月は クリスマスのまども あくよ' : ''}</small></div>
+    <button class="${done ? 'done' : 'primary'}" id="scrimBtn" ${done ? 'disabled' : ''}>${done ? '✓ 練習試合した' : `練習試合した！ ＋${sp}`}</button></div>`;
+}
+function scrimRow(r) {
+  return `<div class="entry row between"><div><b>${jpDate(r.date)} · 🏆 練習試合</b><p class="muted">SP＋${S.catalog.scrimmage_sp}</p></div><button class="danger" data-unscrim="${r.id}">取り消す</button></div>`;
 }
 function coachMini() {
   const c = S.coach, q = S.catalog.coach_quota;
@@ -256,23 +281,7 @@ function goalList(k) {
   }
   return out.join('') || '<p class="muted">ぜんぶ達成！</p>';
 }
-function weekCard() {
-  const now = new Date(today() + 'T00:00'), mon = new Date(now); mon.setDate(now.getDate() - (now.getDay() + 6) % 7);
-  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return iso(d); });
-  const lastMon = new Date(mon); lastMon.setDate(mon.getDate() - 7);
-  const practiced = ds => S.data.activities.filter(a => a.date === ds && a.type === 'practice');
-  let thisWeek = 0, lastWeek = 0;
-  for (let i = 0; i < 7; i++) { const d = new Date(lastMon); d.setDate(lastMon.getDate() + i); if (practiced(iso(d)).length) lastWeek++; }
-  const cells = days.map((ds, i) => {
-    const p = practiced(ds), w = S.data.activities.some(a => a.date === ds && a.type === 'watch');
-    if (p.length) thisWeek++;
-    return `<div>${'月火水木金土日'[i]}<div class="d ${p.length ? 'st-' + p[0].buddy : ''} ${ds === today() ? 'today' : ''} ${ds > today() ? 'future' : ''}">${p.length ? `<img src="${image(p[0].buddy)}" alt="">` : ''}${w ? '<span class="w">👀</span>' : ''}</div></div>`;
-  }).join('');
-  const diff = thisWeek - lastWeek;
-  return `<section class="card"><h2>🗓️ 今週 <small>くわしくは「記録」</small></h2><div class="week">${cells}</div>
-    <p class="weekmsg">今週 <b>${thisWeek}</b> 日練習！ <span class="muted">${diff > 0 ? `先週より＋${diff}日` : thisWeek ? '' : 'まずは1日目から！'}</span></p></section>`;
-}
+// weekCard() is in growth.js (the weekly goal).
 function radar(v) {
   const keys = Object.keys(S.catalog.stats), L = keys.map(x => S.catalog.stats[x]), V = keys.map(x => v[x]);
   const M = Math.max(60, Math.ceil(Math.max(...V) / 10) * 10), c = 120, R = 80;
@@ -436,6 +445,7 @@ function buddy() {
       </section>
     </div>
   </div>
+  ${fuseCard()}
   ${collectionCard()}`;
   document.querySelectorAll('[data-view]').forEach(x => x.onclick = () => { buddyView = x.dataset.view; buddy(); });
   document.querySelectorAll('[data-look]').forEach(x => x.onclick = () => act('look', { buddy: k, look: x.dataset.look ? Number(x.dataset.look) : null }));
@@ -443,6 +453,67 @@ function buddy() {
   $('saveName').onclick = () => act('rename', { buddy: k, name: $('buddyName').value });
   $('switchBuddy').onclick = () => act('switch', { buddy: k });
   wireCollection();
+  wireFuse();
+}
+// 合成: fuse_count pieces of the same equipment -> one piece of the next tier. One worn piece may be used (the server
+// then puts the new piece on that buddy). The Santa set and the top tier cannot be fused.
+function fuseList() {
+  const d = S.data, G = S.catalog.gear, n = S.catalog.fuse_count, top = S.catalog.gear_tiers.length;
+  const worn = new Set(Object.values(d.buddies).flatMap(b => Object.values(b.equipment)).filter(Boolean)), by = {};
+  for (const i of d.game.gear) {
+    const t = G[i.key];
+    if (t.limited || t.tier >= top) continue;
+    const x = by[i.key] || (by[i.key] = { key: i.key, all: 0, free: 0, next: `${t.slot}_${t.tier + 1}` });
+    x.all++; if (!worn.has(i.id)) x.free++;
+  }
+  return Object.values(by).map(x => ({ ...x, ok: x.all >= n && x.free >= n - 1 }))
+    .sort((a, b) => b.ok - a.ok || Math.min(b.all, n) - Math.min(a.all, n) || G[b.key].tier - G[a.key].tier);
+}
+function fuseCard() {
+  const list = fuseList(), n = S.catalog.fuse_count, G = S.catalog.gear, playing = isMatchPlaying();
+  if (!list.length) return '';
+  const ready = list.filter(x => x.ok).length;
+  return `<section class="card section"><h2>⚒️ 装備の合成 <small>おなじ装備を${n}こ あつめると、1つ上の装備に！</small></h2>
+    ${ready ? `<p class="fuseready">✨ いま ${ready}しゅるい 合成できるよ！</p>` : ''}
+    <div class="fuselist">${list.map(x => { const a = G[x.key], b = G[x.next], have = Math.min(x.all, n);
+      const note = x.ok ? (x.free < n ? `<small class="muted">装備中の1こも使うよ（${esc(b.name)}に つけかわる）</small>` : '')
+        : x.all >= n ? '<small class="danger">装備中のものを外すと 合成できるよ</small>' : `<small class="muted">あと${n - x.all}こ</small>`;
+      return `<div class="fuse ${x.ok ? 'ok' : ''}">
+        <div class="fusepair"><span class="fusefrom"><img src="assets/${a.image}" alt=""><em>×${n}</em></span><i>➜</i><span class="fuseto"><img src="assets/${b.image}" alt=""></span></div>
+        <b>${esc(a.name)} <span class="rarity">${'★'.repeat(a.tier)}</span></b>
+        <span class="fusenext">➜ ${esc(b.name)} <span class="rarity">${'★'.repeat(b.tier)}</span></span>
+        <div class="gbar"><div style="width:${have / n * 100}%"></div></div>
+        <span class="fusecount"><b>${x.all}</b> / ${n}こ</span>
+        ${x.ok ? `<button class="primary" data-fuse="${x.key}" ${playing ? 'disabled' : ''}>合成する！</button>` : ''}
+        ${note}</div>`; }).join('')}</div>
+    <p class="muted">ダブった装備は、SPに交換するか、${n}こ あつめて合成できるよ。サンタセットと ${'★'.repeat(S.catalog.gear_tiers.length)} の装備は合成できません。</p></section>`;
+}
+function wireFuse() {
+  document.querySelectorAll('[data-fuse]').forEach(b => b.onclick = () => {
+    const a = S.catalog.gear[b.dataset.fuse], t = S.catalog.gear[`${a.slot}_${a.tier + 1}`];
+    if (confirm(`${a.name}を${S.catalog.fuse_count}こ使って、${t.name}を作りますか？ 元には戻せません。`)) act('fuse', { key: b.dataset.fuse });
+  });
+}
+function fuseFx(e) {
+  const a = S.catalog.gear[e.from], b = S.catalog.gear[e.key], t = b.tier, n = S.catalog.fuse_count;
+  if (!reduceMotion.matches) setTimeout(confetti, 1500);
+  const p = fxPlay(`<div class="rays t${t} fuserays"></div>
+    <div class="fusefx">
+      <div class="fring">${Array.from({ length: n }, (_, i) => `<img src="assets/${a.image}" alt="" style="--a:${i * 360 / n}deg">`).join('')}</div>
+      <div class="evoflash"></div>
+      <div class="gres t${t}" data-keep>
+        <span class="tag">${e.new ? '✨ はじめて手に入れた！' : '合成 せいこう！'}</span>
+        <img src="assets/${b.image}" alt="${esc(b.name)}">
+        <p class="rarity">${'★'.repeat(t)}</p>
+        <h2>${esc(b.name)}</h2>
+        <p>${esc(bonusText(b))}</p>
+        <p class="muted">${e.buddy ? `${esc(name(e.buddy))}の${esc(S.catalog.slots[b.slot])}が パワーアップ！` : '持ち物に入れたよ'}</p>
+        <div class="row" style="justify-content:center"><button class="primary" id="fuseOk">OK</button></div>
+      </div>
+    </div>`, 0, 'light');
+  $('fuseOk').onclick = () => $('fx').done();
+  $('fuseOk').focus();
+  return p;
 }
 function pickGear(k, slot, owner) {
   const d = S.data, mine = d.game.gear.filter(i => S.catalog.gear[i.key].slot === slot).sort((a, b) => S.catalog.gear[b.key].tier - S.catalog.gear[a.key].tier);
@@ -452,9 +523,12 @@ function pickGear(k, slot, owner) {
       return `<button class="pickitem ${d.buddies[k].equipment[slot] === i.id ? 'selected' : ''}" data-gear="${i.id}" ${other ? 'disabled' : ''}><img src="assets/${t.image}" alt=""><span><b>${esc(t.name)}</b> <span class="rarity">${'★'.repeat(t.tier)}</span><br><span class="small">${esc(bonusText(t))}</span>${o ? `<br><span class="tag">${esc(name(o))}が装備中</span>` : ''}</span></button>`; }).join('') || '<p class="empty">この部位の装備はまだないよ。ガチャで手に入れよう！</p>'}`);
   document.querySelectorAll('[data-gear]').forEach(b => b.onclick = async () => { if (await act('equip', { buddy: k, slot, id: b.dataset.gear || null })) closeModal(); });
 }
+// The bulk exchange takes only the duplicates of the top tier (★5): every lower piece is material for fusing, so it is
+// kept (a single piece can still be exchanged with its own button).
 function duplicateGear() {
   const d = S.data, owner = id => kinds.find(([b]) => Object.values(d.buddies[b].equipment).includes(id))?.[0], extras = [];
-  for (const key of new Set(d.game.gear.map(i => i.key).filter(key => !S.catalog.gear[key].limited))) {
+  const top = S.catalog.gear_tiers.length;
+  for (const key of new Set(d.game.gear.map(i => i.key).filter(key => !S.catalog.gear[key].limited && S.catalog.gear[key].tier === top))) {
     const same = d.game.gear.filter(i => i.key === key), keep = same.find(i => owner(i.id)) || same[0];
     extras.push(...same.filter(i => i !== keep && !owner(i.id)));
   }
@@ -464,8 +538,8 @@ function collectionCard() {
   const d = S.data, { extras, sp, owner } = duplicateGear(), playing = isMatchPlaying();
   const tools = Object.entries(S.catalog.tools);
   return `<section class="card section"><div class="row between"><h2>🎒 持ち物 <small>装備${d.game.gear.length}個</small></h2>
-    <button id="exchangeDup" ${playing || !extras.length ? 'disabled' : ''}>${extras.length ? `ダブり${extras.length}個をまとめてSPに交換（＋${sp}）` : 'ダブりの装備はありません'}</button></div>
-    <p class="muted">余った装備は★1つにつきSP1に交換できます。装備中のものは交換できません。</p>
+    <button id="exchangeDup" ${playing || !extras.length ? 'disabled' : ''}>${extras.length ? `${'★'.repeat(S.catalog.gear_tiers.length)}のダブり${extras.length}個をSPに交換（＋${sp}）` : `${'★'.repeat(S.catalog.gear_tiers.length)}のダブりはありません`}</button></div>
+    <p class="muted">装備は★1つにつきSP1に交換できます。装備中のものは交換できません。${'★'.repeat(S.catalog.gear_tiers.length - 1)}までの装備は合成の材料になるので、まとめて交換では のこします（1こずつなら交換できます）。</p>
     <div class="collection">${tools.map(([k, t]) => `<div class="item"><img class="itemimg" src="assets/${t.image}" alt=""><div><b>${esc(t.name)} ×${d.game.tools[k]}</b><p class="small">${esc(t.description)}</p><span class="tag gray">試合で使う道具</span></div></div>`).join('')}
     ${d.game.gear.map(i => { const t = S.catalog.gear[i.key], o = owner(i.id);
       return `<div class="item"><img class="itemimg" src="assets/${t.image}" alt=""><div><b>${esc(t.name)}</b> <span class="rarity">${'★'.repeat(t.tier)}</span><p class="small">${esc(bonusText(t))}</p>${o ? `<span class="tag">${esc(name(o))}が装備中</span>` : t.limited ? '<span class="tag xlimited">🎄 クリスマス限定</span>' : `<button data-exchange="${i.id}" ${playing ? 'disabled' : ''} style="min-height:34px;padding:3px 10px;font-size:13px">SP＋${t.tier}に交換</button>`}</div></div>`; }).join('')}</div>
@@ -473,10 +547,14 @@ function collectionCard() {
 }
 function wireCollection() {
   const { extras, sp } = duplicateGear();
-  $('exchangeDup').onclick = () => { if (confirm(`ダブりの装備${extras.length}個をSP${sp}に交換しますか？ 元には戻せません。`)) act('exchange', { ids: extras.map(i => i.id) }); };
+  $('exchangeDup').onclick = () => { if (confirm(`${'★'.repeat(S.catalog.gear_tiers.length)}のダブり${extras.length}個をSP${sp}に交換しますか？ 元には戻せません。`)) act('exchange', { ids: extras.map(i => i.id) }); };
   document.querySelectorAll('[data-exchange]').forEach(b => b.onclick = () => {
-    const t = S.catalog.gear[S.data.game.gear.find(i => i.id === b.dataset.exchange).key];
-    if (confirm(`${t.name}をSP${t.tier}に交換しますか？ 元には戻せません。`)) act('exchange', { ids: [b.dataset.exchange] });
+    const key = S.data.game.gear.find(i => i.id === b.dataset.exchange).key, t = S.catalog.gear[key];
+    // warn when this kind is close to fusing (3 or more of the 5 collected)
+    const n = S.catalog.fuse_count, have = S.data.game.gear.filter(i => i.key === key).length;
+    const near = t.tier < S.catalog.gear_tiers.length && have >= n - 2
+      ? (have >= n ? `${t.name}は いま${have}こ。合成できるよ！\n` : `${t.name}は あと${n - have}こで合成できるよ。\n`) : '';
+    if (confirm(`${near}${t.name}をSP${t.tier}に交換しますか？ 元には戻せません。`)) act('exchange', { ids: [b.dataset.exchange] });
   });
 }
 
@@ -519,16 +597,18 @@ function record() {
   const d = S.data;
   if (recordTab === 'xmas' && !S.xmas?.years?.length) recordTab = 'calendar';
   if (recordTab === 'xmas') { $('content').innerHTML = recordTabs() + xmasArchive(); return; }
+  if (recordTab === 'growth') { $('content').innerHTML = recordTabs() + growthArchive(); return; }
   if (recordTab === 'calendar') {
     $('content').innerHTML = recordTabs() + calendarCard().replace('class="card section"', 'class="card"');
     wireCalendar();
     return;
   }
   if (recordTab === 'activities') {
-    const list = [...d.activities].sort((a, b) => b.date.localeCompare(a.date));
-    $('content').innerHTML = recordTabs() + `<section class="card"><h2>📝 練習・視聴の記録 <small>${list.length}件</small></h2>
+    // practice / watch records and 練習試合 in one list, newest day first (a day's 練習試合 above its practices)
+    const list = [...d.activities.map(a => [a.date, 0, activityRow(a)]), ...(d.scrimmages || []).map(r => [r.date, 1, scrimRow(r)])].sort((a, b) => b[0].localeCompare(a[0]) || b[1] - a[1]);
+    $('content').innerHTML = recordTabs() + `<section class="card"><h2>📝 練習・視聴・練習試合の記録 <small>${list.length}件</small></h2>
       <p class="muted">取り消すと経験値・SP・能力・技を計算し直します。使用済みSPを超えた分は、次に獲得するSPから精算します。</p>
-      <div class="history" style="max-height:none">${list.map(activityRow).join('') || '<p class="empty">最初の一歩を記録しよう！</p>'}</div></section>`;
+      <div class="history" style="max-height:none">${list.map(x => x[2]).join('') || '<p class="empty">最初の一歩を記録しよう！</p>'}</div></section>`;
   } else {
     $('content').innerHTML = recordTabs() + `<section class="card"><h2>🏆 試合の記録 <small>${d.matches.length}試合 ／ ${d.matches.filter(m => m.score[0] > m.score[1]).length}勝</small></h2>
       <div class="history" style="max-height:none">${d.matches.map(m => `<details class="entry"><summary>${m.date} 対 ${esc(m.enemy)} <b>${m.score.join('－')}</b> ${m.score[0] > m.score[1] ? '<span class="tag">勝ち</span>' : ''}</summary>${m.logs.map(l => `<p class="small">${esc(l)}</p>`).join('')}</details>`).join('') || '<p class="empty">初めての試合に挑戦しよう！</p>'}</div></section>`;
@@ -541,11 +621,13 @@ function activityRow(a) {
 }
 function wireUndo() {
   document.querySelectorAll('[data-undo]').forEach(b => b.onclick = async () => { if (confirm('この記録を取り消しますか？')) { await act('undo', { id: b.dataset.undo }); if ($('dialog').open && b.closest('dialog')) closeModal(); } });
+  document.querySelectorAll('[data-unscrim]').forEach(b => b.onclick = async () => { if (confirm('この練習試合の記録を取り消しますか？')) { await act('unscrimmage', { id: b.dataset.unscrim }); if ($('dialog').open && b.closest('dialog')) closeModal(); } });
 }
 // Calendar day detail (overrides nothing in legacy.js: the original was removed there).
 function dayDetail(ds) {
   const acts = S.data.activities.filter(a => a.date === ds), ms = S.data.measures.filter(r => r.date === ds), C = S.catalog.measures, F = S.measures.flags;
-  modal(`${jpDate(ds)}のがんばり`, `${acts.map(activityRow).join('')}${ms.map(r => `<p class="entry">📏 ${esc(C[r.type].name)} <b>${r.value}${esc(C[r.type].unit)}</b> ${F[r.id] === 'pb' ? '👑 自己ベスト更新' : F[r.id] === 'first' ? '⭐ はじめての記録' : ''}</p>`).join('')}`);
+  const g = scrimOn(ds);
+  modal(`${jpDate(ds)}のがんばり`, `${g ? scrimRow(g) : ''}${acts.map(activityRow).join('')}${ms.map(r => `<p class="entry">📏 ${esc(C[r.type].name)} <b>${r.value}${esc(C[r.type].unit)}</b> ${F[r.id] === 'pb' ? '👑 自己ベスト更新' : F[r.id] === 'first' ? '⭐ はじめての記録' : ''}</p>`).join('')}`);
   wireUndo();
 }
 
@@ -676,7 +758,7 @@ function settings() {
     </section>
     <section class="card"><h2>📊 SPの内訳</h2>
       <p>今のSP <b class="big" style="font-size:22px">${e.available}</b></p>
-      <p class="muted">練習・視聴でもらったSP ${e.earned} ／ チャレンジのボーナス ${e.measure_bonus}${e.xmas_bonus ? ` ／ クリスマス ${e.xmas_bonus}` : ''} ／ 装備の交換 ${e.exchanged} ／ ガチャで使ったSP ${e.spent}${e.debt ? ` ／ 精算待ち ${e.debt}` : ''}</p>
+      <p class="muted">練習・視聴でもらったSP ${e.earned} ／ チャレンジのボーナス ${e.measure_bonus}${e.scrimmage_bonus ? ` ／ 練習試合 ${e.scrimmage_bonus}` : ''}${e.pick_bonus ? ` ／ おすすめ練習 ${e.pick_bonus}` : ''}${e.week_bonus + e.badge_bonus ? ` ／ 週の目標とバッジ ${e.week_bonus + e.badge_bonus}` : ''}${e.challenge_week_bonus ? ` ／ チャレンジの日 ${e.challenge_week_bonus}` : ''}${e.xmas_bonus ? ` ／ クリスマス ${e.xmas_bonus}` : ''} ／ 装備の交換 ${e.exchanged} ／ ガチャで使ったSP ${e.spent}${e.debt ? ` ／ 精算待ち ${e.debt}` : ''}</p>
     </section>
     <section class="card"><h2>⏻ アプリを終了</h2>
       <p class="muted">ブラウザーを閉じるだけでは終わりません。ここから終了してください。進行中の試合は保存されません。</p>
@@ -781,25 +863,52 @@ function gachaAnimation(e) {
   const msg = tier === 5 ? '虹色にかがやいてる…！！！' : tier === 4 ? 'まぶしい…！！ これは…！？' : tier === 3 ? 'すごい予感…！！' : tier === 2 ? 'あれ？ 光ってる…！' : '何が出るかな？';
   return fxPlay(`<div class="capwrap"><div class="cap t${tier}"><i class="top"></i><i class="bot"></i></div><p class="capmsg">${msg}</p></div>`, tier === 5 ? 2800 : tier === 4 ? 2300 : tier === 3 ? 1900 : tier === 2 ? 1500 : 1100, 'light');
 }
+// On a gacha result: the kinds just drawn that can now be fused, or that need one more piece.
+function fuseNews(keys) {
+  const n = S.catalog.fuse_count, list = fuseList(), out = [];
+  for (const key of new Set(keys)) {
+    const x = list.find(f => f.key === key), nm = S.catalog.gear[key]?.name;
+    if (!x) continue;
+    if (x.ok) out.push({ ok: true, text: `⚒️ ${nm}が ${n}こ そろった！ 合成できるよ` });
+    else if (x.all >= n) out.push({ ok: false, text: `⚒️ ${nm}が ${n}こ そろった！ 装備中のものを外すと 合成できるよ` });
+    else if (x.all === n - 1) out.push({ ok: false, text: `⚒️ ${nm}は あと1こで 合成できる！` });
+  }
+  return out.sort((a, b) => b.ok - a.ok);
+}
+function fuseNewsHTML(news) {
+  if (!news.length) return '';
+  return `<div class="gfuse">${news.slice(0, 3).map(x => `<p>${esc(x.text)}</p>`).join('')}${news.length > 3 ? `<p>ほか ${news.length - 3}しゅるい</p>` : ''}</div>`;
+}
+const fuseGoBtn = news => news.some(x => x.ok) ? '<button id="gachaFuse">⚒️ 合成しにいく</button>' : '';
+function wireFuseGo() {
+  if ($('gachaFuse')) $('gachaFuse').onclick = () => {
+    $('fx').done();
+    buddyView = null;
+    goTab('buddy');
+    document.querySelector('.fuselist')?.closest('section')?.scrollIntoView({ block: 'start' });
+  };
+}
 // 10連: one card per item, best tier decides the background
 function gachaMultiResult(e) {
-  const top = Math.max(...e.results.map(r => tierOf(r.key))), cost = S.catalog.gacha_cost * S.catalog.multi_count, again = S.economy.available >= cost;
+  const top = Math.max(...e.results.map(r => tierOf(r.key))), cost = S.catalog.gacha_cost * S.catalog.multi_count, again = S.economy.available >= cost, news = fuseNews(e.results.map(r => r.key));
   if (top >= 3 && !reduceMotion.matches) { confetti(); if (top === 5) setTimeout(confetti, 600); }
   const p = fxPlay(`${top >= 2 ? `<div class="rays t${top}"></div>` : ''}
     <div class="gres multi t${top}" data-keep>
       <h2>${S.catalog.multi_count}連ガチャの結果！</h2>
       <div class="mgrid">${e.results.map((r, n) => { const i = itemData(r.key), t = tierOf(r.key); return `<div class="mcard t${t}" style="animation-delay:${n * 0.08}s">${r.new ? '<span class="mnew">NEW</span>' : ''}<img src="assets/${i.image}" alt=""><span class="rarity">${t ? '★'.repeat(t) : '道具'}</span><b>${esc(i.name)}</b></div>`; }).join('')}</div>
       <p class="muted">持ち物に入れたよ</p>
-      <div class="row" style="justify-content:center"><button class="primary" id="gachaOk">OK</button>${again ? `<button class="open" id="gachaAgain">もう1回${S.catalog.multi_count}連（SP${cost}）</button>` : ''}</div>
+      ${fuseNewsHTML(news)}
+      <div class="row" style="justify-content:center"><button class="primary" id="gachaOk">OK</button>${fuseGoBtn(news)}${again ? `<button class="open" id="gachaAgain">もう1回${S.catalog.multi_count}連（SP${cost}）</button>` : ''}</div>
     </div>`, 0, 'light');
   $('gachaOk').onclick = () => $('fx').done();
+  wireFuseGo();
   if ($('gachaAgain')) $('gachaAgain').onclick = () => { $('fx').done(); act('gacha', { pick: e.pick, count: S.catalog.multi_count }); };
   $('gachaOk').focus();
   return p;
 }
 // Called by act() (legacy.js) after the new state is rendered.
 function gachaResult(e) {
-  const i = itemData(e.key), tier = tierOf(e.key), cost = S.catalog.gacha_cost, again = S.economy.available >= cost;
+  const i = itemData(e.key), tier = tierOf(e.key), cost = S.catalog.gacha_cost, again = S.economy.available >= cost, news = fuseNews([e.key]);
   if (tier >= 3 && !reduceMotion.matches) { confetti(); if (tier === 5) setTimeout(confetti, 600); }
   const p = fxPlay(`${tier >= 2 ? `<div class="rays t${tier}"></div>` : ''}
     <div class="gres t${tier}" data-keep>
@@ -809,9 +918,11 @@ function gachaResult(e) {
       <h2>${esc(i.name)}</h2>
       <p>${esc(bonusText(i))}</p>
       <p class="muted">持ち物に入れたよ</p>
-      <div class="row" style="justify-content:center"><button class="primary" id="gachaOk">OK</button>${again ? `<button class="open" id="gachaAgain">もう1回まわす（SP${cost}）</button>` : ''}</div>
+      ${fuseNewsHTML(news)}
+      <div class="row" style="justify-content:center"><button class="primary" id="gachaOk">OK</button>${fuseGoBtn(news)}${again ? `<button class="open" id="gachaAgain">もう1回まわす（SP${cost}）</button>` : ''}</div>
     </div>`, 0, 'light');
   $('gachaOk').onclick = () => $('fx').done();
+  wireFuseGo();
   if ($('gachaAgain')) $('gachaAgain').onclick = () => { $('fx').done(); act('gacha', { pick }); };
   $('gachaOk').focus();
   return p;
@@ -828,6 +939,8 @@ $('content').addEventListener('click', e => {
   if (t.dataset.play) return openPlayer(t.dataset.play);
   if (t.dataset.rec) return act('record', { type: t.dataset.rec, video: t.dataset.video, date });
   if (t.dataset.switch) return act('switch', { buddy: t.dataset.switch });
+  if (t.dataset.pickfree) return act('record', { type: 'practice', video: null, category: t.dataset.pickfree, date });
+  if (t.dataset.gochallenge) return goTab('practice', 'challenge');
   if (t.dataset.news) return newsModal();
   if (t.dataset.xopen) return act('xmas_open', { day: Number(t.dataset.xopen) });
   if (t.dataset.xwish) return xmasWishModal();

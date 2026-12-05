@@ -136,10 +136,10 @@ function xmasCalendar(x) {
   let hint;
   if (ready) hint = `🎁 あけられるまどが <b>${ready}</b>こ あるよ！ おしてみよう`;
   else if (x.day > last) hint = buried ? '❄️ 雪にうまったまどは、1日に2つ練習すると ほりだせるよ（12月31日まで）' : '🎄 ぜんぶのまどを あけたね！ メリークリスマス！';
-  else if (today.state === 'today') hint = `🏀 今日練習すると、${x.day}日のまどが あくよ！`;
+  else if (today.state === 'today') hint = `🏀 今日練習すると（練習試合でもOK）、${x.day}日のまどが あくよ！`;
   else if (buried && x.practices_today < 2) hint = `✅ 今日のまどは あけたよ。あと${2 - x.practices_today}つ練習すると、雪にうまったまどを1つ ほりだせるよ`;
   else hint = '✅ 今日のまどは あけたよ。また明日ね！';
-  const title = { opened: 'あけたよ', ready: 'おしてあけよう！', today: '今日練習するとあくよ', future: 'その日になったら、練習してあけよう', buried: '雪にうまっちゃった。1日に2つ練習すると、ほりだせるよ' };
+  const title = { opened: 'あけたよ', ready: 'おしてあけよう！', today: '今日練習するとあくよ（練習試合でもOK）', future: 'その日になったら、練習してあけよう', buried: '雪にうまっちゃった。1日に2つ練習すると、ほりだせるよ' };
   const doors = x.windows.map(w => {
     const g = w.gift, special = g.type === 'gear' || g.type === 'hat';
     const inner = w.state === 'opened' ? giftIcon(g)
@@ -463,7 +463,7 @@ function xmasRecapFx(e = XM() && XM().now) {
   const p = fxPlay(`<div class="xrecap" data-keep>${xmasRecapHTML(e)}
     <div class="row" style="justify-content:center"><button class="primary" id="xRecapOk">とじる</button></div></div>`, 0, 'light');
   $('xRecapOk').onclick = () => $('fx').done();
-  $('xRecapOk').focus();
+  $('xRecapOk').focus({ preventScroll: true });   // 長いまとめでも 上から読めるように
   return p;
 }
 // e: one December from the server (tree, recap, opened, wish). Used in the recap effect and on the record screen.
