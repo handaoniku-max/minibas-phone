@@ -88,7 +88,7 @@ function settings() {
     </section>
     <section class="card"><h2>📊 SPの内訳</h2>
       <p>今のSP <b class="big" style="font-size:22px">${e.available}</b></p>
-      <p class="muted">練習・視聴でもらったSP ${e.earned} ／ チャレンジのボーナス ${e.measure_bonus}${e.scrimmage_bonus ? ` ／ 練習試合 ${e.scrimmage_bonus}` : ''}${e.pick_bonus ? ` ／ おすすめ練習 ${e.pick_bonus}` : ''}${e.week_bonus + e.badge_bonus ? ` ／ 週の目標とバッジ ${e.week_bonus + e.badge_bonus}` : ''}${e.challenge_week_bonus ? ` ／ チャレンジの日 ${e.challenge_week_bonus}` : ''}${e.xmas_bonus ? ` ／ クリスマス ${e.xmas_bonus}` : ''} ／ 装備の交換 ${e.exchanged} ／ ガチャで使ったSP ${e.spent}${e.debt ? ` ／ 精算待ち ${e.debt}` : ''}</p>
+      <p class="muted">練習・視聴でもらったSP ${e.earned} ／ チャレンジのボーナス ${e.measure_bonus}${e.scrimmage_bonus ? ` ／ 練習試合 ${e.scrimmage_bonus}` : ''}${e.pick_bonus ? ` ／ おすすめ練習 ${e.pick_bonus}` : ''}${e.week_bonus + e.badge_bonus ? ` ／ 週の目標とバッジ ${e.week_bonus + e.badge_bonus}` : ''}${e.challenge_week_bonus ? ` ／ チャレンジの日 ${e.challenge_week_bonus}` : ''}${e.quiz_bonus ? ` ／ ルールクイズ ${e.quiz_bonus}` : ''}${e.xmas_bonus ? ` ／ クリスマス ${e.xmas_bonus}` : ''} ／ 装備の交換 ${e.exchanged} ／ ガチャで使ったSP ${e.spent}${e.debt ? ` ／ 精算待ち ${e.debt}` : ''}</p>
     </section>
     <section class="card"><h2>📱 このアプリ</h2>
       <p class="muted">ホーム画面に追加すると、アプリのように開けます（Chromeのメニュー「︙」→「ホーム画面に追加」）。一度開けば、電波がなくても動画以外は使えます。</p>

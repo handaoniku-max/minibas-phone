@@ -126,7 +126,7 @@ function onActed(action, before, next) {
     return true;
   }
   if (action === 'fuse') { celebrate(() => fuseFx(next.event)); return true; }
-  if (action === 'recap_seen') return true;
+  if (action === 'recap_seen' || action === 'quiz_answer') return true;   // the quiz shows its own result
   if (action === 'xmas_open') {
     celebrate(() => xmasOpenFx(next.event));
     if (next.xmas?.now?.secret && !before.xmas?.now?.secret) celebrate(xmasSecretFx);   // the 10th window
@@ -242,7 +242,7 @@ function home() {
       ${scrimBox()}
     </section>
   </div>
-  ${challengeStrip()}${pickCard()}
+  ${challengeStrip()}${pickCard()}${quizCard()}
   ${xmasHome()}
   <div class="row3">
     ${weekCard()}
@@ -758,7 +758,7 @@ function settings() {
     </section>
     <section class="card"><h2>📊 SPの内訳</h2>
       <p>今のSP <b class="big" style="font-size:22px">${e.available}</b></p>
-      <p class="muted">練習・視聴でもらったSP ${e.earned} ／ チャレンジのボーナス ${e.measure_bonus}${e.scrimmage_bonus ? ` ／ 練習試合 ${e.scrimmage_bonus}` : ''}${e.pick_bonus ? ` ／ おすすめ練習 ${e.pick_bonus}` : ''}${e.week_bonus + e.badge_bonus ? ` ／ 週の目標とバッジ ${e.week_bonus + e.badge_bonus}` : ''}${e.challenge_week_bonus ? ` ／ チャレンジの日 ${e.challenge_week_bonus}` : ''}${e.xmas_bonus ? ` ／ クリスマス ${e.xmas_bonus}` : ''} ／ 装備の交換 ${e.exchanged} ／ ガチャで使ったSP ${e.spent}${e.debt ? ` ／ 精算待ち ${e.debt}` : ''}</p>
+      <p class="muted">練習・視聴でもらったSP ${e.earned} ／ チャレンジのボーナス ${e.measure_bonus}${e.scrimmage_bonus ? ` ／ 練習試合 ${e.scrimmage_bonus}` : ''}${e.pick_bonus ? ` ／ おすすめ練習 ${e.pick_bonus}` : ''}${e.week_bonus + e.badge_bonus ? ` ／ 週の目標とバッジ ${e.week_bonus + e.badge_bonus}` : ''}${e.challenge_week_bonus ? ` ／ チャレンジの日 ${e.challenge_week_bonus}` : ''}${e.quiz_bonus ? ` ／ ルールクイズ ${e.quiz_bonus}` : ''}${e.xmas_bonus ? ` ／ クリスマス ${e.xmas_bonus}` : ''} ／ 装備の交換 ${e.exchanged} ／ ガチャで使ったSP ${e.spent}${e.debt ? ` ／ 精算待ち ${e.debt}` : ''}</p>
     </section>
     <section class="card"><h2>⏻ アプリを終了</h2>
       <p class="muted">ブラウザーを閉じるだけでは終わりません。ここから終了してください。進行中の試合は保存されません。</p>
@@ -941,6 +941,9 @@ $('content').addEventListener('click', e => {
   if (t.dataset.switch) return act('switch', { buddy: t.dataset.switch });
   if (t.dataset.pickfree) return act('record', { type: 'practice', video: null, category: t.dataset.pickfree, date });
   if (t.dataset.gochallenge) return goTab('practice', 'challenge');
+  if (t.dataset.quiz) return quizStart();
+  if (t.dataset.quizbook) return quizBook();
+  if (t.dataset.quizprac) return quizPractice();
   if (t.dataset.news) return newsModal();
   if (t.dataset.xopen) return act('xmas_open', { day: Number(t.dataset.xopen) });
   if (t.dataset.xwish) return xmasWishModal();

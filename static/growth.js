@@ -73,7 +73,7 @@ function badgeGrid(w) {
 function growthArchive() {
   const w = S.growth.week, C = S.catalog;
   const dots = w.weeks.map((ok, i) => `<span class="wdot ${ok ? 'ok' : ''} ${i === w.weeks.length - 1 ? 'now' : ''}" title="${i === w.weeks.length - 1 ? '今週' : `${w.weeks.length - 1 - i}週まえ`}">${ok ? '✓' : ''}</span>`).join('');
-  const months = S.growth.months.filter(m => m.days || m.practices || m.watched);
+  const months = S.growth.months.filter(m => m.days || m.practices || m.watched || m.quiz);
   return `<section class="card"><h2>🗓️ 週の目標 <small>1週間（月〜日）に ${w.goal}日 練習すると SP＋${C.week_sp}</small></h2>
       <p class="streak">いま <b>${w.current}</b>週れんぞく <span class="muted">／ さいこう記録 ${w.best}週 ／ これまでに ${w.met}週 たっせい</span></p>
       ${w.weeks.length ? `<div class="wdots"><small class="muted">さいきんの ${w.weeks.length}週</small>${dots}</div>` : ''}
@@ -95,6 +95,7 @@ function monthRecapHTML(m) {
     ...m.buddies.map(b => ['🐾', esc(name(b.buddy)), `Lv.${b.to}`, b.to > b.from ? `Lv.${b.from} から ＋${b.to - b.from}` : '']),
     m.watched && ['👀', '動画を見た', `${m.watched}回`, ''],
     m.chores && ['💪', 'パパの家事', `${m.chores}回`, ''],
+    m.quiz && ['🧠', 'ルールクイズ', `${m.quiz}問 正解`, m.cards ? `カード ＋${m.cards}まい` : ''],
   ].filter(Boolean);
   const cats = S.catalog.categories.filter((c, i) => i < 6 || m.counts[c]), top = Math.max(1, ...cats.map(c => m.counts[c]));
   const bars = cats.map(c => `<div class="mbar"><span>${esc(c)}</span><div><i style="width:${m.counts[c] / top * 100}%;background:${GCOL[c]}"></i></div><b>${m.counts[c]}</b></div>`).join('');

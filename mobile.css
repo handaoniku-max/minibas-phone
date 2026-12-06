@@ -162,3 +162,21 @@ body.xmas .hud{position:sticky;padding-top:16px}
 .mrecbody li small{grid-column:2/-1}
 .mrecap{padding:16px 14px;width:calc(100vw - 16px)}
 .mpraise{font-size:16px}
+/* ルールクイズ：たて長の画面用 */
+.quizcard .pickhead{flex-wrap:wrap}
+.quizcard .pickhead>button{width:100%}
+.qcbtns{width:100%;flex-direction:column}
+.qcbtns>button{width:100%}
+.qpsets{grid-template-columns:minmax(0,1fr)}
+.quizbox{padding:14px 14px 18px;width:calc(100vw - 16px);max-height:calc(100dvh - 16px)}
+.qzask{grid-template-columns:60px minmax(0,1fr);gap:10px}
+.qzask img{width:60px;height:60px}
+.qzq{padding:8px 12px}
+.qzq p{font-size:17px}
+.qzchoices button{font-size:16px;padding:10px 12px}
+.qzverdict{font-size:19px}
+.qzwhy{font-size:15px}
+.qzsum{flex-direction:column;gap:6px;text-align:center}
+.qzsum img{width:90px;height:90px}
+.qzgo{flex-direction:column;align-items:stretch}
+.rcards{grid-template-columns:repeat(2,minmax(0,1fr))}

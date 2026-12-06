@@ -71,6 +71,11 @@ const BUILTIN_MENUS = [
   ['menu-pass-1', 'パス', 'かべパス 30回', 'かべに むかって チェストパス。もどってきた ボールを りょう手で キャッチ。（かべに あてていい ところで）'],
   ['menu-pass-2', 'パス', 'ひとりキャッチ 30回', 'ボールを 上に なげて、りょう手で しっかり キャッチ。なれたら 手を 1回 たたいてから キャッチ。'],
 ];
+// ルールクイズ（core.py の QUIZ_* と同じ）。問題は static/quizdata.js（PC版と同じファイル）の window.RULE_QUIZ
+const QUIZ_SET = 3, QUIZ_REFILLS = 3, QUIZ_SP = 1, QUIZ_MASTER = 3, QUIZ_UNLOCK = 50;
+const QUIZ_LEVELS = ['まずはこれ！', '時間とコートのルール', 'ファウル', 'ミニバスならでは'];
+const QUIZ_TITLES = [{ cards: 0, name: 'ルール見習い', icon: '🔰' }, { cards: 10, name: 'ルール名人', icon: '📗' }, { cards: 25, name: 'ルール博士', icon: '🎓' }, { cards: 40, name: '審判マスター', icon: '🏅' }, { cards: null, name: 'ルール王', icon: '👑' }];   // null：全部のカード
+const QUIZ = () => window.RULE_QUIZ || [];
 const builtinMenus = (have = new Set()) => BUILTIN_MENUS.filter(([i]) => !have.has(i)).map(([id, category, title, memo]) => ({ id, youtube: '', kind: 'menu', title, category, memo, hidden: false }));
 const CHORES = { cooking: { name: '料理', gp: 5, icon: '🍳' }, fold: { name: '洗濯物をたたむ', gp: 4, icon: '👕' }, dishes: { name: '食器洗い', gp: 3, icon: '🍽️' }, toilet: { name: 'トイレ掃除', gp: 3, icon: '🚽' }, bath: { name: '風呂掃除', gp: 3, icon: '🛁' }, hang: { name: '洗濯物を干す', gp: 3, icon: '☀️' }, vacuum: { name: '掃除機かけ', gp: 2, icon: '🧹' }, trash: { name: 'ゴミ出し', gp: 1, icon: '🗑️' } };
 const COACH_STAGES = [
@@ -139,7 +144,7 @@ function datecheck(x) {
 
 function fresh() {
   return { version: 3, active: 'rabbit', buddies: Object.fromEntries(IDS.map(k => [k, { name: '', started: k === 'rabbit', look: null, equipment: Object.fromEntries(Object.keys(SLOTS).map(s => [s, null])) }])),
-    videos: builtinMenus(), activities: [], matches: [], measures: [], scrimmages: [], settings: { cutin: true },
+    videos: builtinMenus(), activities: [], matches: [], measures: [], scrimmages: [], quiz: [], settings: { cutin: true },
     game: { sp_spent: 0, draws: 0, legacy_rolls: 0, gear: [], tools: Object.fromEntries(Object.keys(TOOLS).map(k => [k, 0])), gacha_log: [], legacy_board_log: [], choice_draws: 0, exchanged: 0 },
     coach: freshCoach(), run: freshRun(), shoot: freshRun(), battle: freshRun(), xmas: freshXmas() };
 }
@@ -159,6 +164,7 @@ function upgrade(source) {
   if (Array.isArray(d.matches)) d.matches.splice(MAX_MATCHES);
   if (!has(d, 'measures')) d.measures = [];
   if (!has(d, 'scrimmages')) d.scrimmages = [];
+  if (!has(d, 'quiz')) d.quiz = [];
   if (!has(d, 'coach')) d.coach = freshCoach();
   if (isDict(d.coach) && !has(d.coach, 'requests')) d.coach.requests = [];
   if (!has(d, 'run')) d.run = freshRun();
@@ -196,7 +202,11 @@ function validate(d) {
   require(x.free === '' || datecheck(x.free), 'クリスマスステージのデータが不正です');
   require(typeof x.santa === 'string' && (x.santa === '' || year(x.santa)), 'クリスマスのデータが不正です');
   const xb = x.battle; require(sameKeys(xb, ['score', 'stars', 'plays']) && integer(xb.score, 0, RUN_MAX_SCORE) && integer(xb.stars, 0, 3) && integer(xb.plays), 'クリスマスステージのデータが不正です');
-  for (const key of ['videos', 'activities', 'matches', 'measures', 'scrimmages']) require(Array.isArray(d[key]) && d[key].length <= 100000, '記録の形式・件数が不正です');
+  for (const key of ['videos', 'activities', 'matches', 'measures', 'scrimmages', 'quiz']) require(Array.isArray(d[key]) && d[key].length <= 100000, '記録の形式・件数が不正です');
+  const qids = new Set();   // あとで quizdata.js から消した問題が 記録に のこっていてもよい
+  for (const r of d.quiz) {
+    require(isDict(r) && sameKeys(r, ['id', 'date', 'q', 'ok']) && validId(r.id) && !qids.has(r.id) && validId(r.q) && typeof r.ok === 'boolean', 'ルールクイズの記録が不正です'); datecheck(r.date); qids.add(r.id);
+  }
   const sids = new Set(), sdays = new Set();
   for (const r of d.scrimmages) {
     require(isDict(r) && sameKeys(r, ['id', 'date']) && validId(r.id) && !sids.has(r.id) && !sdays.has(r.date), '練習試合の記録が不正です'); datecheck(r.date); sids.add(r.id); sdays.add(r.date);
@@ -293,9 +303,9 @@ function measureFlags(d) {
   return [flags, bonus];
 }
 function economy(d) {
-  const exchanged = d.game.exchanged || 0, mb = measureFlags(d)[1], xb = xmasBonus(d), sb = SCRIMMAGE_SP * d.scrimmages.length, pb = pickBonus(d), w = weekGoal(d), cw = challengeWeek(d);
-  const earned = sum(d.activities.map(xpValue)) + exchanged + mb + xb + sb + pb + w.sp + w.badge_sp + cw.sp, balance = earned - d.game.sp_spent;
-  return { earned, exchanged, measure_bonus: mb, xmas_bonus: xb, scrimmage_bonus: sb, pick_bonus: pb, week_bonus: w.sp, badge_bonus: w.badge_sp, challenge_week_bonus: cw.sp,
+  const exchanged = d.game.exchanged || 0, mb = measureFlags(d)[1], xb = xmasBonus(d), sb = SCRIMMAGE_SP * d.scrimmages.length, pb = pickBonus(d), w = weekGoal(d), cw = challengeWeek(d), qb = QUIZ_SP * d.quiz.filter(r => r.ok).length;
+  const earned = sum(d.activities.map(xpValue)) + exchanged + mb + xb + sb + pb + w.sp + w.badge_sp + cw.sp + qb, balance = earned - d.game.sp_spent;
+  return { earned, exchanged, measure_bonus: mb, xmas_bonus: xb, scrimmage_bonus: sb, pick_bonus: pb, week_bonus: w.sp, badge_bonus: w.badge_sp, challenge_week_bonus: cw.sp, quiz_bonus: qb,
     spent: d.game.sp_spent, balance, available: Math.max(0, balance), debt: Math.max(0, -balance) };
 }
 
@@ -352,7 +362,7 @@ function challengeWeek(d, nowD = new Date()) {
 }
 const monthLast = month => { const [y, m] = month.split('-').map(Number); return new Date(y, m, 0); };
 const prevMonth = month => { const [y, m] = month.split('-').map(Number); return `${y - (m === 1 ? 1 : 0)}-${pad((m + 10) % 12 + 1)}`; };
-const recordMonths = d => new Set(['activities', 'measures', 'scrimmages'].flatMap(k => d[k].map(r => r.date.slice(0, 7))));
+const recordMonths = d => new Set(['activities', 'measures', 'scrimmages', 'quiz'].flatMap(k => d[k].map(r => r.date.slice(0, 7))));
 // 「きみの○月」：ひと月（今月は今日まで）
 function monthRecap(d, month, nowD = new Date()) {
   const start = month + '-01', lastD = monthLast(month), endS = iso(lastD) < iso(nowD) ? iso(lastD) : iso(nowD), inside = ds => start <= ds && ds <= endS;
@@ -379,7 +389,8 @@ function monthRecap(d, month, nowD = new Date()) {
   return { month, start, end: endS, partial: endS < iso(lastD), days: [...dates].filter(inside).length, prev_days: [...dates].filter(ds => ds.startsWith(pm)).length,
     practices: sum(Object.values(counts)), counts, top, watched: d.activities.filter(a => a.type === 'watch' && inside(a.date)).length,
     scrimmages: d.scrimmages.filter(r => inside(r.date)).length, challenges, buddies, weeks,
-    picks: Object.entries(pk).filter(([ds, c]) => inside(ds) && per[ds] && per[ds].has(c)).length, chores: d.coach.chores.filter(r => inside(r.date)).length };
+    picks: Object.entries(pk).filter(([ds, c]) => inside(ds) && per[ds] && per[ds].has(c)).length, chores: d.coach.chores.filter(r => inside(r.date)).length,
+    quiz: d.quiz.filter(r => r.ok && inside(r.date)).length, cards: Object.entries(quizProgress(d)).filter(([q, s]) => QUIZ().some(x => x.id === q) && inside(s.card)).length };
 }
 // ホームと記録の画面に出すもの：今日の おすすめ練習（と14日分）・週の目標・チャレンジの週・月のまとめ（新しい順・12か月まで）・いま出す まとめ
 function growth(d, nowD = new Date()) {
@@ -394,6 +405,62 @@ function growth(d, nowD = new Date()) {
   const months = [...new Set([...[...have].filter(m => m <= month), month])].sort().reverse().slice(0, 12).map(m => monthRecap(d, m, nowD));
   return { pick, picks: Object.keys(pk).sort().slice(-14).map(x => ({ date: x, category: pk[x], done: !!(per[x] && per[x].has(pk[x])) })), week: weekGoal(d, nowD),
     challenge: challengeWeek(d, nowD), months, recap: have.has(prev) && seen < prev ? prev : null };
+}
+
+// ---------- ルールクイズ：d.quiz から毎回計算する（core.py の quiz_* と同じ） ----------
+// 問題ごとの記録（before より前の日の答えから。null なら全部）：れんぞく正解・カードになった日（'' はまだ）・さいごに答えた日と正解か
+function quizProgress(d, before = null) {
+  const st = {};
+  for (const r of [...d.quiz].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0)) {   // 同じ日の答えは順番のまま
+    if (before && r.date >= before) continue;
+    const s = st[r.q] || (st[r.q] = { streak: 0, card: '', last: '', ok: false, seen: 0, right: 0 });
+    s.streak = r.ok ? s.streak + 1 : 0; s.seen += 1; s.right += r.ok ? 1 : 0; s.last = r.date; s.ok = r.ok;
+    if (s.streak >= QUIZ_MASTER && !s.card) s.card = r.date;
+  }
+  return st;
+}
+const quizNeed = n => Math.ceil(n * QUIZ_UNLOCK / 100);
+// 問題が出る いちばん上のレベル：前のレベルの QUIZ_UNLOCK % が カードになると 次のレベルが出る
+// 一度 答えたことのあるレベルは 開いたまま（quizdata.js に問題を足しても 閉じない）
+function quizLevel(st) {
+  let n = 1;
+  while (n < QUIZ_LEVELS.length) {
+    const qs = QUIZ().filter(q => q.level === n).map(q => q.id);
+    const seen = QUIZ().some(q => q.level === n + 1 && st[q.id]);
+    if (!seen && (!qs.length || qs.filter(q => st[q] && st[q].card).length < quizNeed(qs.length))) break;
+    n++;
+  }
+  return n;
+}
+// その日の問題の順番（前の日までで決める）：まちがえた問題（さき）と おぼえている途中の問題（長く出ていない順）が
+// 新しい問題と こうごに出る。カードになった問題は さいごに、長く出ていない順
+function quizQueue(d, ds) {
+  const st = quizProgress(d, ds), top = quizLevel(st), idx = Object.fromEntries(QUIZ().map((q, i) => [q.id, i]));
+  const qs = QUIZ().filter(q => q.level <= top).map(q => q.id), cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  const fresh = qs.filter(q => !st[q]);
+  const review = qs.filter(q => st[q] && !(st[q].ok && st[q].card)).sort((a, b) => (st[a].ok - st[b].ok) || cmp(st[a].last, st[b].last) || idx[a] - idx[b]);
+  const out = [];
+  while (review.length || fresh.length) {
+    if (review.length) out.push(review.shift());
+    if (fresh.length) out.push(fresh.shift());
+  }
+  return out.concat(qs.filter(q => st[q] && st[q].ok && st[q].card).sort((a, b) => cmp(st[a].last, st[b].last) || idx[a] - idx[b]));
+}
+const quizTitles = () => QUIZ_TITLES.map(t => ({ ...t, cards: t.cards === null ? QUIZ().length : t.cards }));
+// 画面に出すもの：今日の答え・次の問題（今日おしまいなら null）・カード・しょうごう・レベル
+function quiz(d, nowD = new Date()) {
+  const ds = iso(nowD), st = quizProgress(d), rec = d.quiz.filter(r => r.date === ds), limit = QUIZ_SET * (1 + QUIZ_REFILLS), done = new Set(rec.map(r => r.q));
+  const nxt = rec.length < limit ? (quizQueue(d, ds).find(q => !done.has(q)) || null) : null;
+  const cards = QUIZ().filter(q => st[q.id] && st[q.id].card).length, titles = quizTitles().filter(t => cards >= t.cards), title = titles[titles.length - 1];
+  const top = quizLevel(quizProgress(d, ds)), topNow = quizLevel(st);
+  const levels = QUIZ_LEVELS.map((label, i) => {
+    const n = i + 1, qs = QUIZ().filter(q => q.level === n).map(q => q.id);
+    return { level: n, name: label, total: qs.length, cards: qs.filter(q => st[q] && st[q].card).length, open: n <= top, tomorrow: top < n && n <= topNow, need: quizNeed(qs.length) };
+  });
+  const progress = {};
+  for (const [q, s] of Object.entries(st)) if (QUIZ().some(x => x.id === q)) progress[q] = { streak: s.streak, card: s.card, seen: s.seen, right: s.right };
+  return { date: ds, answered: rec.map(r => ({ q: r.q, ok: r.ok })), right: rec.filter(r => r.ok).length, limit, next: nxt,
+    cards, total: QUIZ().length, title, levels, sp: QUIZ_SP * d.quiz.filter(r => r.ok).length, progress };
 }
 
 // ---------- クリスマス：記録から毎回計算する（core.py の xmas_* と同じ） ----------
@@ -598,8 +665,8 @@ function view() {
   const data = clone({ ...STATE, coach: { ...STATE.coach, password: null } });
   const manager = { has_password: STATE.coach.password !== null, open: managerOpen(), seconds: Math.max(0, Math.trunc(MANAGER.until - now())) };
   return { data, coach: coach(STATE), manager, stats: Object.fromEntries(IDS.map(k => [k, stats(STATE, k)])), economy: economy(STATE), measures: { flags, bonus },
-    enemies: ENEMIES.map((e, i) => ({ ...clone(e), team: enemyTeam(i) })), match: m, xmas: xmas(STATE), growth: growth(STATE),
-    catalog: clone({ pick_sp: PICK_SP, home_cats: HOME_CATS, field_cats: FIELD_CATS, field_day: FIELD_DAY, buddy_cats: BUDDY_CATS, week_goal: WEEK_GOAL, week_sp: WEEK_SP, week_badges: WEEK_BADGES, challenge_day: CHALLENGE_DAY, challenge_week_sp: CHALLENGE_WEEK_SP, xmas: { sp: XMAS_SP, star_sp: XMAS_STAR_SP, star_need: XMAS_STAR_NEED, set_bonus: XMAS_SET_BONUS, last: XMAS_LAST, wish_sp: XMAS_WISH_SP, letter_max: XMAS_LETTER_MAX, battle_stage: XMAS_BATTLE_STAGE }, gear: GEAR, tools: TOOLS, slots: SLOTS, stats: STAT_LABELS, skills: SKILLS, categories: CATS, gacha_cost: GACHA_COST, multi_count: MULTI_COUNT, multi_min_tier: MULTI_MIN_TIER, gacha_weights: GACHA_WEIGHTS, gacha_tool_rate: GACHA_TOOL_RATE, gear_tiers: GEAR_TIERS, measures: MEASURES, measure_bonus: { first: MEASURE_FIRST, pb: MEASURE_PB }, scrimmage_sp: SCRIMMAGE_SP, fuse_count: FUSE_COUNT, chores: CHORES, coach_stages: COACH_STAGES, coach_quota: COACH_WEEKLY_QUOTA, coach_cap: COACH_DAILY_CAP, coach_per_level: COACH_PER_LEVEL, win_gp: WIN_GP, run_cost: RUN_COST, battle_tools: BATTLE_TOOLS, run_stages: RUN_STAGES, request_gp: REQUEST_GP, request_days: REQUEST_DAYS, requests_per_day: REQUESTS_PER_DAY, badges: BADGES }) };
+    enemies: ENEMIES.map((e, i) => ({ ...clone(e), team: enemyTeam(i) })), match: m, xmas: xmas(STATE), growth: growth(STATE), quiz: quiz(STATE),
+    catalog: clone({ quiz: { set: QUIZ_SET, refills: QUIZ_REFILLS, sp: QUIZ_SP, master: QUIZ_MASTER, unlock: QUIZ_UNLOCK, levels: QUIZ_LEVELS, titles: quizTitles() }, pick_sp: PICK_SP, home_cats: HOME_CATS, field_cats: FIELD_CATS, field_day: FIELD_DAY, buddy_cats: BUDDY_CATS, week_goal: WEEK_GOAL, week_sp: WEEK_SP, week_badges: WEEK_BADGES, challenge_day: CHALLENGE_DAY, challenge_week_sp: CHALLENGE_WEEK_SP, xmas: { sp: XMAS_SP, star_sp: XMAS_STAR_SP, star_need: XMAS_STAR_NEED, set_bonus: XMAS_SET_BONUS, last: XMAS_LAST, wish_sp: XMAS_WISH_SP, letter_max: XMAS_LETTER_MAX, battle_stage: XMAS_BATTLE_STAGE }, gear: GEAR, tools: TOOLS, slots: SLOTS, stats: STAT_LABELS, skills: SKILLS, categories: CATS, gacha_cost: GACHA_COST, multi_count: MULTI_COUNT, multi_min_tier: MULTI_MIN_TIER, gacha_weights: GACHA_WEIGHTS, gacha_tool_rate: GACHA_TOOL_RATE, gear_tiers: GEAR_TIERS, measures: MEASURES, measure_bonus: { first: MEASURE_FIRST, pb: MEASURE_PB }, scrimmage_sp: SCRIMMAGE_SP, fuse_count: FUSE_COUNT, chores: CHORES, coach_stages: COACH_STAGES, coach_quota: COACH_WEEKLY_QUOTA, coach_cap: COACH_DAILY_CAP, coach_per_level: COACH_PER_LEVEL, win_gp: WIN_GP, run_cost: RUN_COST, battle_tools: BATTLE_TOOLS, run_stages: RUN_STAGES, request_gp: REQUEST_GP, request_days: REQUEST_DAYS, requests_per_day: REQUESTS_PER_DAY, badges: BADGES }) };
 }
 function parseVideo(url) {
   require(typeof url === 'string', 'YouTubeのURLを入力してください');
@@ -676,6 +743,14 @@ async function action(p, save) {
     const r = { id: uid(), date }; d.scrimmages.push(r); message = `練習試合おつかれさま！ SP＋${SCRIMMAGE_SP}`; event = { type: 'scrimmage', id: r.id, gain: SCRIMMAGE_SP };
   } else if (kind === 'unscrimmage') {
     require(d.scrimmages.some(r => r.id === p.id), '記録が見つかりません'); d.scrimmages = d.scrimmages.filter(r => r.id !== p.id); message = '練習試合の記録を取り消しました。SPを再計算しました';
+  } else if (kind === 'quiz_answer') {
+    // いつも今日。次に出る問題だけ答えられる（古い画面で もう一度おしても ことわる）
+    const q = quiz(d), qid = p.q; require(q.next !== null, '今日のクイズは おしまい。また明日！'); require(qid === q.next, 'この問題は もう 答えたよ');
+    const item = QUIZ().find(x => x.id === qid), ch = p.choice; require(integer(ch, 0, item.choices.length - 1), '答えを えらんでね');
+    const ok = ch === item.answer, had = q.progress[qid] ? q.progress[qid].card : '';
+    d.quiz.push({ id: uid(), date: today(), q: qid, ok }); const after = quiz(d), s = after.progress[qid];
+    message = ''; event = { type: 'quiz', q: qid, ok, choice: ch, gain: ok ? QUIZ_SP : 0, streak: s.streak, card: !!(s.card && !had),
+      title: after.title.cards > q.title.cards ? after.title : null };
   } else if (kind === 'recap_seen') {
     const month = p.month; require(validMonth(month) && month < today().slice(0, 7), '月が不正です');
     const seen = has(d.settings, 'recap_seen') ? d.settings.recap_seen : ''; d.settings.recap_seen = month > seen ? month : seen; message = '';
