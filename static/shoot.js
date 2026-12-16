@@ -133,7 +133,7 @@ function runMenu() {
       <h2>🏀 シュートラッシュ <small>1回 ${C.run_cost}GP</small></h2>
       <p>シュートは自動でどんどん飛ぶよ。ゲートを通ったボールは数がふえる！ おしよせる敵とゴール前の${esc(sg.boss.name)}をたおそう。敵が足もとまで来るとライフがへる。</p>
       <ul class="small runhow"><li>指を左右にすべらせて、ねらう列を決める</li><li>×・＋のゲートは味方、－・÷のゲートは要注意</li><li>🔒のゲートは数字ぶん当てるとカギがあく</li><li>相棒の石像に数字ぶん当てると、仲間になって一緒にシュート</li><li>📦 武器の箱をこわすと武器がレベルアップ（⚡連射・🔱ワイド・💥パワー、ぜんぶ重なる）</li><li>敵をたおすとゲージがたまり、タップで必殺「ダンクウェーブ」</li><li>たおした敵が落とす💖⭐は、同じ列に立ってキャッチ</li><li>ボスが投げるボール（！マーク）は横によける</li><li>左下の ⏸ で一時停止</li></ul>
-      <div class="runner"><img src="${image(k)}" alt=""><div><b>${esc(name(k))}</b> がシュートするよ<br><small class="muted">とくい：${t.text}（相棒は「相棒」画面で切りかえ）</small></div></div>
+      <div class="runner"><img src="${image(k)}" alt=""><div><b>${esc(name(k))}</b> がシュートするよ<br><small class="muted">とくい：${t.text}（相棒は「あいぼう」画面で切りかえ）</small></div></div>
       <p class="gpline">🪙 GP <b>${gp}</b> <span class="muted">／ あと${Math.floor(gp / C.run_cost)}回あそべる</span></p>
       <button class="primary go" id="runGo" ${gp < C.run_cost ? 'disabled' : ''}>ステージ${runSel}をスタート（${C.run_cost}GP）</button>
       ${gp < C.run_cost ? '<p class="muted">GPは、パパの家事・対戦の勝利・おねがい達成でたまるよ</p>' : ''}

@@ -108,6 +108,9 @@ const XMAS_SECRET = {};
 for (const [slot, label] of Object.entries(SLOTS)) {   // ★3と同じ強さ。ガチャからは出ず、交換もできない
   GEAR[`${slot}_santa`] = { name: 'サンタの' + label, slot, tier: 3, bonus: Object.fromEntries(Object.entries(GEAR_BONUS[slot]).map(([k, v]) => [k, v * 3])), image: `item_${slot}_santa.png`, limited: true };
 }
+// サンタのプレゼント：12/25～31に、好きなレジェンドの装備（★5）を1つ（1年に1回、練習しなくてももらえる）。
+// d.santa_gifts = {"2026": "shoes_5"}。xmas の外に置く（この機能がない版でもバックアップを読めるように）
+const santaGiftKeys = () => Object.keys(GEAR).filter(k => GEAR[k].tier === GEAR_TIERS.length && !GEAR[k].limited);
 let STATE = null, MATCH = null;
 
 class UserError extends Error {}
@@ -146,7 +149,7 @@ function fresh() {
   return { version: 3, active: 'rabbit', buddies: Object.fromEntries(IDS.map(k => [k, { name: '', started: k === 'rabbit', look: null, equipment: Object.fromEntries(Object.keys(SLOTS).map(s => [s, null])) }])),
     videos: builtinMenus(), activities: [], matches: [], measures: [], scrimmages: [], quiz: [], settings: { cutin: true },
     game: { sp_spent: 0, draws: 0, legacy_rolls: 0, gear: [], tools: Object.fromEntries(Object.keys(TOOLS).map(k => [k, 0])), gacha_log: [], legacy_board_log: [], choice_draws: 0, exchanged: 0 },
-    coach: freshCoach(), run: freshRun(), shoot: freshRun(), battle: freshRun(), xmas: freshXmas() };
+    coach: freshCoach(), run: freshRun(), shoot: freshRun(), battle: freshRun(), xmas: freshXmas(), santa_gifts: {} };
 }
 const freshRun = () => ({ unlocked: 1, best: {}, plays: 0 });
 const freshXmas = () => ({ opened: {}, hat: false, wish: {}, letter: {}, free: '', battle: { score: 0, stars: 0, plays: 0 }, santa: '' });
@@ -172,6 +175,7 @@ function upgrade(source) {
   if (!has(d, 'battle')) d.battle = freshRun();
   if (!has(d, 'xmas')) d.xmas = freshXmas();
   if (isDict(d.xmas)) for (const [k, v] of Object.entries(freshXmas())) if (!has(d.xmas, k)) d.xmas[k] = v;
+  if (!has(d, 'santa_gifts')) d.santa_gifts = {};
   if (Array.isArray(d.measures)) d.measures = d.measures.filter(r => !(isDict(r) && REMOVED_MEASURES.has(r.type)));
   if (Array.isArray(d.videos)) d.videos.push(...builtinMenus(new Set(d.videos.filter(isDict).map(v => v.id))));
   return validate(d);
@@ -201,6 +205,7 @@ function validate(d) {
   require(Object.entries(x.letter).every(([y, t]) => year(y) && typeof t === 'string' && len(t) <= XMAS_LETTER_MAX), 'サンタのてがみのデータが不正です');
   require(x.free === '' || datecheck(x.free), 'クリスマスステージのデータが不正です');
   require(typeof x.santa === 'string' && (x.santa === '' || year(x.santa)), 'クリスマスのデータが不正です');
+  require(isDict(d.santa_gifts) && Object.entries(d.santa_gifts).every(([y, k]) => year(y) && santaGiftKeys().includes(k)), 'サンタのプレゼントのデータが不正です');
   const xb = x.battle; require(sameKeys(xb, ['score', 'stars', 'plays']) && integer(xb.score, 0, RUN_MAX_SCORE) && integer(xb.stars, 0, 3) && integer(xb.plays), 'クリスマスステージのデータが不正です');
   for (const key of ['videos', 'activities', 'matches', 'measures', 'scrimmages', 'quiz']) require(Array.isArray(d[key]) && d[key].length <= 100000, '記録の形式・件数が不正です');
   const qids = new Set();   // あとで quizdata.js から消した問題が 記録に のこっていてもよい
@@ -543,11 +548,11 @@ function xmasYear(d, year) {
   for (const [c, v] of Object.entries(done)) if (top === null || v > done[top]) top = c;
   const recap = { days: Object.keys(per).filter(ds => ds <= end).length, practices: sum(Object.values(done)), top, watched: d.activities.filter(a => a.type === 'watch' && inside(a)).length, challenges, buddies, chores: d.coach.chores.filter(inside).length };
   const secret = has(XMAS_SECRET, year);
-  return { year, last, tree, opened, need: XMAS_SECRET_OPEN, has_secret: secret, secret: secret && opened >= XMAS_SECRET_OPEN ? XMAS_SECRET[year] : null, wish: xmasWish(d, year), recap };
+  return { year, last, tree, opened, need: XMAS_SECRET_OPEN, has_secret: secret, secret: secret && opened >= XMAS_SECRET_OPEN ? XMAS_SECRET[year] : null, wish: xmasWish(d, year), santa_gift: d.santa_gifts[String(year)] || null, recap };
 }
 function xmasYears(d) {
   const n = new Date(), out = [];
-  for (let y = XMAS_FIRST_YEAR; y < n.getFullYear() + (n.getMonth() === 11 ? 1 : 0); y++) { const e = xmasYear(d, y); if (e.recap.practices || e.opened) out.push(e); }
+  for (let y = XMAS_FIRST_YEAR; y < n.getFullYear() + (n.getMonth() === 11 ? 1 : 0); y++) { const e = xmasYear(d, y); if (e.recap.practices || e.opened || e.santa_gift) out.push(e); }
   return out.reverse();
 }
 function xmas(d) {
@@ -559,7 +564,7 @@ function xmas(d) {
     windows.push({ day: w, state, gift: xmasGift(w), dug: unlocked.has(w) ? unlocked.get(w) : null });
   }
   return { season: true, year: y, today: today(), day, left: Math.max(0, XMAS_LAST - day), windows, practices_today: (per[today()] || []).length, tree: xmasTree(d, per, y, day), hat,
-    wish: xmasWish(d, y), free: xmasFree(d), battle: clone(d.xmas.battle), santa_seen: d.xmas.santa === String(y), now: xmasYear(d, y), years: xmasYears(d) };
+    wish: xmasWish(d, y), free: xmasFree(d), battle: clone(d.xmas.battle), santa_seen: d.xmas.santa === String(y), gift_ready: day >= XMAS_LAST && !has(d.santa_gifts, String(y)), now: xmasYear(d, y), years: xmasYears(d) };
 }
 function coach(d) {
   const c = d.coach, nowD = new Date(), todayS = iso(nowD), per = {};
@@ -666,7 +671,7 @@ function view() {
   const manager = { has_password: STATE.coach.password !== null, open: managerOpen(), seconds: Math.max(0, Math.trunc(MANAGER.until - now())) };
   return { data, coach: coach(STATE), manager, stats: Object.fromEntries(IDS.map(k => [k, stats(STATE, k)])), economy: economy(STATE), measures: { flags, bonus },
     enemies: ENEMIES.map((e, i) => ({ ...clone(e), team: enemyTeam(i) })), match: m, xmas: xmas(STATE), growth: growth(STATE), quiz: quiz(STATE),
-    catalog: clone({ quiz: { set: QUIZ_SET, refills: QUIZ_REFILLS, sp: QUIZ_SP, master: QUIZ_MASTER, unlock: QUIZ_UNLOCK, levels: QUIZ_LEVELS, titles: quizTitles() }, pick_sp: PICK_SP, home_cats: HOME_CATS, field_cats: FIELD_CATS, field_day: FIELD_DAY, buddy_cats: BUDDY_CATS, week_goal: WEEK_GOAL, week_sp: WEEK_SP, week_badges: WEEK_BADGES, challenge_day: CHALLENGE_DAY, challenge_week_sp: CHALLENGE_WEEK_SP, xmas: { sp: XMAS_SP, star_sp: XMAS_STAR_SP, star_need: XMAS_STAR_NEED, set_bonus: XMAS_SET_BONUS, last: XMAS_LAST, wish_sp: XMAS_WISH_SP, letter_max: XMAS_LETTER_MAX, battle_stage: XMAS_BATTLE_STAGE }, gear: GEAR, tools: TOOLS, slots: SLOTS, stats: STAT_LABELS, skills: SKILLS, categories: CATS, gacha_cost: GACHA_COST, multi_count: MULTI_COUNT, multi_min_tier: MULTI_MIN_TIER, gacha_weights: GACHA_WEIGHTS, gacha_tool_rate: GACHA_TOOL_RATE, gear_tiers: GEAR_TIERS, measures: MEASURES, measure_bonus: { first: MEASURE_FIRST, pb: MEASURE_PB }, scrimmage_sp: SCRIMMAGE_SP, fuse_count: FUSE_COUNT, chores: CHORES, coach_stages: COACH_STAGES, coach_quota: COACH_WEEKLY_QUOTA, coach_cap: COACH_DAILY_CAP, coach_per_level: COACH_PER_LEVEL, win_gp: WIN_GP, run_cost: RUN_COST, battle_tools: BATTLE_TOOLS, run_stages: RUN_STAGES, request_gp: REQUEST_GP, request_days: REQUEST_DAYS, requests_per_day: REQUESTS_PER_DAY, badges: BADGES }) };
+    catalog: clone({ quiz: { set: QUIZ_SET, refills: QUIZ_REFILLS, sp: QUIZ_SP, master: QUIZ_MASTER, unlock: QUIZ_UNLOCK, levels: QUIZ_LEVELS, titles: quizTitles() }, pick_sp: PICK_SP, home_cats: HOME_CATS, field_cats: FIELD_CATS, field_day: FIELD_DAY, buddy_cats: BUDDY_CATS, week_goal: WEEK_GOAL, week_sp: WEEK_SP, week_badges: WEEK_BADGES, challenge_day: CHALLENGE_DAY, challenge_week_sp: CHALLENGE_WEEK_SP, xmas: { sp: XMAS_SP, star_sp: XMAS_STAR_SP, star_need: XMAS_STAR_NEED, set_bonus: XMAS_SET_BONUS, last: XMAS_LAST, wish_sp: XMAS_WISH_SP, letter_max: XMAS_LETTER_MAX, battle_stage: XMAS_BATTLE_STAGE, santa_gifts: santaGiftKeys() }, gear: GEAR, tools: TOOLS, slots: SLOTS, stats: STAT_LABELS, skills: SKILLS, categories: CATS, gacha_cost: GACHA_COST, multi_count: MULTI_COUNT, multi_min_tier: MULTI_MIN_TIER, gacha_weights: GACHA_WEIGHTS, gacha_tool_rate: GACHA_TOOL_RATE, gear_tiers: GEAR_TIERS, measures: MEASURES, measure_bonus: { first: MEASURE_FIRST, pb: MEASURE_PB }, scrimmage_sp: SCRIMMAGE_SP, fuse_count: FUSE_COUNT, chores: CHORES, coach_stages: COACH_STAGES, coach_quota: COACH_WEEKLY_QUOTA, coach_cap: COACH_DAILY_CAP, coach_per_level: COACH_PER_LEVEL, win_gp: WIN_GP, run_cost: RUN_COST, battle_tools: BATTLE_TOOLS, run_stages: RUN_STAGES, request_gp: REQUEST_GP, request_days: REQUEST_DAYS, requests_per_day: REQUESTS_PER_DAY, badges: BADGES }) };
 }
 function parseVideo(url) {
   require(typeof url === 'string', 'YouTubeのURLを入力してください');
@@ -778,6 +783,18 @@ async function action(p, save) {
     const v = { id: ident, youtube: video, kind: media, title: title.trim(), category: p.category, memo: has(p, 'memo') ? p.memo : '', hidden: old ? old.hidden : false };
     d.videos = old ? d.videos.map(x => x.id === ident ? v : x) : [...d.videos, v];
     if (!old && CATS.includes(v.category)) d.settings.video_category = v.category;
+  } else if (kind === 'videos') {
+    // several YouTube videos / playlists pasted at once (title + URL)
+    const items = p.items; require(Array.isArray(items) && items.length >= 1 && items.length <= 100, '追加する動画がありません（100本まで）');
+    const cat = p.category; require(CATS.includes(cat), 'カテゴリーを選んでください'); let added = 0, skipped = 0;
+    for (const it of items) {
+      require(it && typeof it === 'object' && typeof it.url === 'string' && it.url.trim() && typeof it.title === 'string' && it.title.trim(), '題名とURLを確認してください');
+      const parsed = parseVideo(it.url);
+      if (d.videos.some(v => v.youtube === parsed.youtube && (v.kind || 'video') === parsed.kind)) { skipped++; continue; }
+      d.videos.push({ id: uid(), youtube: parsed.youtube, kind: parsed.kind, title: it.title.trim().slice(0, 120), category: cat, memo: '', hidden: false }); added++;
+    }
+    require(added, '全部 登録済みでした（非表示も確認してください）');
+    d.settings.video_category = cat; message = `${added}本 追加しました` + (skipped ? `（登録済みの${skipped}本はとばしました）` : '');
   } else if (kind === 'hide') {
     const v = d.videos.find(v => v.id === p.id); require(v !== undefined, '動画が見つかりません'); v.hidden = !v.hidden;
   } else if (kind === 'record') {
@@ -909,6 +926,11 @@ async function action(p, save) {
     d.xmas.wish[String(n.getFullYear())] = { type: typ, target, date: today() }; message = `サンタに おねがいしたよ！「${t.name} ${target}${t.unit}」`;
   } else if (kind === 'xmas_santa') {
     const n = new Date(); require(n.getMonth() === 11 && n.getDate() >= XMAS_LAST, 'サンタは25日に来るよ'); d.xmas.santa = String(n.getFullYear()); message = '';
+  } else if (kind === 'santa_gift') {
+    const x = xmas(d), key = p.key; require(x.season && x.day >= XMAS_LAST, 'サンタのプレゼントは、12月25日から31日までだよ');
+    require(x.gift_ready, '今年のプレゼントは もうもらったよ。また来年！'); require(santaGiftKeys().includes(key), 'プレゼントを選んでね');
+    const isnew = !d.game.gear.some(i => i.key === key); d.game.gear.push({ id: uid(), key }); d.santa_gifts[String(x.year)] = key;
+    message = ''; event = { type: 'santa_gift', key, new: isnew };
   } else if (kind === 'xmas_open') {
     const x = xmas(d), n = p.day; require(x.season, 'クリスマスのまどは12月だけあけられます'); require(integer(n, 1, XMAS_LAST), 'まどを選んでください'); const w = x.windows[n - 1];
     require(w.state !== 'opened', 'このまどはもうあけたよ'); require(w.state === 'ready', 'このまどはまだあけられません。練習するとあくよ');

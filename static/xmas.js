@@ -118,11 +118,20 @@ function withHat(img, key, cls) {
 }
 
 /* ================= Home: calendar and tree ================= */
+// The event band on きょう: one line, the screen itself is eventScreen().
+function xmasBand() {
+  const x = XM();
+  if (!x) return '';
+  const ready = x.windows.filter(w => w.state === 'ready').length;
+  const head = ready ? `🎁 あけられるまどが${ready}個！` : x.left ? `クリスマスまで あと${x.left}日` : x.day === S.catalog.xmas.last ? 'メリークリスマス！' : 'まどは 12/31まで';
+  return `<button class="hband xmas ${ready ? 'ready' : ''}" data-event="1"><span class="hbi">🎄</span><span class="hbt"><b>${head}</b><small>まどあけ・ツリー・サンタへのおねがい</small></span><span class="hbgo">開く ›</span></button>`;
+}
 function xmasHome() {
   const x = XM();
   if (!x) return '';
   const recap = x.day >= S.catalog.xmas.last ? `<section class="xwish recapstrip"><span class="xwi">📜</span><div><b>きみの12月</b><small>12月の がんばりを ふりかえろう！ （「記録」→「🎄 クリスマス」でも 見られるよ）</small></div><button class="primary" data-xrecap="1">見る</button></section>` : '';
-  return `${recap}${xmasWishStrip(x)}<div class="xmasrow">${xmasCalendar(x)}${xmasTreeCard(x)}</div>`;
+  const gift = x.gift_ready ? `<section class="xwish giftstrip"><span class="xwi">🎅</span><div><b>サンタのプレゼントを選ぼう！</b><small>好きなレジェンドの装備が1つもらえるよ（12月31日まで）</small></div><button class="primary" data-xgift="1">選ぶ</button></section>` : '';
+  return `${gift}${recap}${xmasWishStrip(x)}<div class="xmasrow">${xmasCalendar(x)}${xmasTreeCard(x)}</div>`;
 }
 function giftIcon(g) {
   if (g.type === 'sp') return `<b class="gsp">💎<small>＋${g.amount}</small></b>`;
@@ -246,23 +255,16 @@ function xmasTreeSVG(t, live = true) {
   return s + '</svg>';
 }
 
-/* ================= Countdown under the menu (seen from every screen) ================= */
+/* ================= The クリスマス menu item (only in season), with the countdown as its badge ================= */
 function xmasChip() {
-  const x = XM();
-  let el = $('sideXmas');
-  if (!x) { if (el) el.remove(); return; }
-  if (!el) {
-    el = document.createElement('button');
-    el.id = 'sideXmas'; el.className = 'xchip';
-    el.onclick = () => { goTab('home'); setTimeout(() => $('xmasCal') && $('xmasCal').scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); };
-    $('nav').after(el);
-  }
+  const x = XM(), el = $('navXmas');
+  if (!el) return;
+  el.style.display = x ? '' : 'none';
+  if (!x) return;
   const ready = x.windows.filter(w => w.state === 'ready').length;
   el.classList.toggle('ready', ready > 0);
-  el.innerHTML = ready ? '<i>🎁</i><span>まどを<br>あけよう！</span>'
-    : x.left ? `<i>🎄</i><span>クリスマスまで<br>あと<b>${x.left}</b>日</span>`
-    : x.day === S.catalog.xmas.last ? '<i>🎅</i><span>メリー<br>クリスマス！</span>' : '<i>❄️</i><span>まどは<br>12/31まで</span>';
-  el.title = ready ? 'あけられるまどがあるよ' : 'カレンダーを見る';
+  $('navXmasBadge').textContent = ready ? `🎁${ready}` : x.left ? `あと${x.left}日` : x.day === S.catalog.xmas.last ? '🎅' : '';
+  el.title = ready ? 'あけられるまどがあるよ' : x.left ? `クリスマスまで あと${x.left}日` : 'まどあけカレンダー';
 }
 
 /* ================= Effects ================= */
@@ -272,7 +274,7 @@ function xmasOpenFx(e) {
   if (g.type === 'sp') { inside = '<span class="xsp">💎</span>'; title = `SP＋${g.amount}`; sub = 'ガチャに つかえるよ'; }
   else if (g.type === 'tool') { const t = S.catalog.tools[g.key]; inside = `<img src="assets/${t.image}" alt="">`; title = `${t.name}を もらった！`; sub = t.description; }
   else if (g.type === 'gear') { const t = S.catalog.gear[g.key]; inside = `<img src="assets/${t.image}" alt="">`; title = `${t.name}を もらった！`; sub = `${bonusText(t)} ／ 5つぜんぶ 同じ相棒につけると、全能力＋${S.catalog.xmas.set_bonus}！`; }
-  else { inside = withHat(`<img src="${image(k)}" alt="">`, k + S.stats[k].look, 'hb-gift'); title = 'サンタのぼうしを もらった！'; sub = 'クリスマスのあとも、設定で かぶったままにできるよ'; }
+  else { inside = withHat(`<img src="${image(k)}" alt="">`, k + S.stats[k].look, 'hb-gift'); title = 'サンタのぼうしを もらった！'; sub = 'クリスマスのあとも、おうちの人の画面で かぶったままにできるよ'; }
   if (big && !reduceMotion.matches) setTimeout(confetti, 900);
   return fxPlay(`<div class="rays t3"></div>
     <div class="xopen ${big ? 'big' : ''}">
@@ -437,25 +439,90 @@ async function xmasSecretFx() {
   if (el) { el.classList.add('new'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 }
 
-/* ================= The 25th: Santa comes, and 「きみの12月」 ================= */
-// The first time the app is opened on or after the 25th (once a year, kept in the data): Santa, then the recap.
+/* ================= The 25th: Santa comes with a present, and 「きみの12月」 ================= */
+// The first time the app is opened on or after the 25th (once a year, kept in the data): Santa flies in, hands over
+// one legend equipment of the child's choice, then the recap. 「あとで選ぶ」 leaves the present open until 12/31
+// (the クリスマス screen and a ホーム mission row open it again).
 let xmasSantaBusy = false;
 function xmasSantaCheck() {
   const x = XM();
   if (!x || x.day < S.catalog.xmas.last || x.santa_seen || xmasSantaBusy || busy) return;
-  if (BT || RUN || DR || $('dialog').open) return;
+  if (BT || RUN || DR || DUEL || $('dialog').open) return;
   xmasSantaBusy = true;
   celebrate(async () => {
-    try { if (await act('xmas_santa')) { await xmasSantaFx(); await xmasRecapFx(); } } finally { xmasSantaBusy = false; }
+    try { if (await act('xmas_santa')) { await xmasSantaFx(); await xmasGiftFx(); await xmasRecapFx(); } } finally { xmasSantaBusy = false; }
   });
 }
 function xmasSantaFx() {
-  if (!reduceMotion.matches) setTimeout(confetti, 2800);
-  let seed = 5; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  const stars = Array.from({ length: 40 }, () => `<i style="left:${(r() * 100).toFixed(1)}%;top:${(r() * 70).toFixed(1)}%;animation-delay:${(r() * 2).toFixed(2)}s"></i>`).join('');
-  return fxPlay(`<div class="xnight">${stars}</div>
+  if (!reduceMotion.matches) setTimeout(confetti, 4400);
+  const gift = XM() && XM().gift_ready;
+  return fxPlay(`<div class="xnight">${xmasNightStars()}</div>
     <div class="xsleigh"><span>🦌</span><span>🦌</span><span class="xsl">🛷<b>🎅</b></span></div>
-    <div class="xsanta"><p class="xbig">🎁</p><h2>メリークリスマス！</h2><p>サンタが きみの家にも きたよ！<br>12月の がんばりを いっしょに ふりかえろう</p></div>`, 5600, 'night');
+    <div class="xsanta"><p class="xbig">🎁</p><h2>メリークリスマス！</h2><p>サンタが きみの家にも きたよ！<br>${gift ? '何か プレゼントを持ってきたみたい…' : '12月の がんばりを いっしょに ふりかえろう'}</p></div>`, 8800, 'night');
+}
+function xmasNightStars() {
+  let seed = 5; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  return Array.from({ length: 40 }, () => `<i style="left:${(r() * 100).toFixed(1)}%;top:${(r() * 70).toFixed(1)}%;animation-delay:${(r() * 2).toFixed(2)}s"></i>`).join('');
+}
+// Santa in person, with the sack on his back, waving.
+const SANTA_SVG = `<svg class="santa" viewBox="0 0 220 250" aria-hidden="true">
+  <ellipse cx="108" cy="240" rx="74" ry="8" fill="#0003"/>
+  <path d="M138 92C186 78 214 118 210 168C208 206 178 222 146 214Z" fill="#9a6a3c" stroke="#6f4825" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M146 98C158 82 178 80 190 92" fill="none" stroke="#6f4825" stroke-width="4" stroke-linecap="round"/><path d="M168 122l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2Z" fill="#ffd84a"/>
+  <rect x="72" y="204" width="30" height="30" rx="8" fill="#3a2a22"/><rect x="112" y="204" width="30" height="30" rx="8" fill="#3a2a22"/>
+  <rect x="68" y="200" width="38" height="12" rx="6" fill="#fff"/><rect x="108" y="200" width="38" height="12" rx="6" fill="#fff"/>
+  <path d="M52 206C40 160 62 116 106 116C150 116 172 160 160 206Z" fill="#d93b3b" stroke="#a82525" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M99 128h14v76h-14Z" fill="#fff"/><path d="M46 172h122v16H46Z" fill="#2f2a2a"/><rect x="92" y="168" width="28" height="24" rx="5" fill="none" stroke="#ffcc4d" stroke-width="6"/>
+  <path d="M146 136C166 142 176 156 168 168C160 176 146 166 140 156Z" fill="#d93b3b" stroke="#a82525" stroke-width="4" stroke-linejoin="round"/><circle cx="168" cy="166" r="11" fill="#2e8a52"/>
+  <g class="santawave"><path d="M66 146C44 140 28 120 26 96L44 90C48 108 60 118 76 124Z" fill="#d93b3b" stroke="#a82525" stroke-width="4" stroke-linejoin="round"/>
+    <rect x="18" y="80" width="32" height="14" rx="7" fill="#fff" transform="rotate(-14 34 87)"/><path d="M20 76C14 58 22 46 32 48C42 48 46 60 42 74Z" fill="#2e8a52"/><path d="M42 66C50 58 56 62 52 70C50 76 44 78 41 76Z" fill="#2e8a52"/></g>
+  <ellipse cx="106" cy="86" rx="38" ry="36" fill="#ffd9b8"/>
+  <path d="M64 84C62 132 84 154 106 154C128 154 150 132 148 84C142 96 132 98 124 94C114 90 98 90 88 94C80 98 70 96 64 84Z" fill="#fff" stroke="#dfe5ec" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M95 112Q106 124 117 112Q106 115 95 112Z" fill="#b8423a"/>
+  <path d="M106 98C98 90 82 94 78 106C90 110 100 108 106 102C112 108 122 110 134 106C130 94 114 90 106 98Z" fill="#fff" stroke="#dfe5ec" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="106" cy="91" r="7" fill="#f2a07b"/><circle cx="82" cy="90" r="6" fill="#f7a9a0" opacity=".7"/><circle cx="130" cy="90" r="6" fill="#f7a9a0" opacity=".7"/>
+  <path d="M87 80Q92 73 97 80M115 80Q120 73 125 80" fill="none" stroke="#3a2a22" stroke-width="3.5" stroke-linecap="round"/><path d="M84 69Q91 64 98 68M114 68Q121 64 128 69" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  <path d="M66 56C70 26 92 8 118 10C142 12 158 30 162 54C150 44 142 44 136 48L146 58Z" fill="#d93b3b" stroke="#a82525" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="60" y="46" width="92" height="19" rx="9.5" fill="#fff" stroke="#dfe5ec" stroke-width="2.5"/><circle cx="163" cy="58" r="11" fill="#fff" stroke="#dfe5ec" stroke-width="2.5"/>
+</svg>`;
+// Choosing takes two presses (a card, then 「もらう」), because the present cannot be changed afterwards.
+async function xmasGiftFx() {
+  if (!XM() || !XM().gift_ready) return;
+  const got = await xmasGiftPick();   // null = 「あとで選ぶ」
+  if (got) await xmasGiftGot(got);
+}
+function xmasGiftPick() {
+  const G = S.catalog.gear, keys = S.catalog.xmas.santa_gifts, have = k => S.data.game.gear.filter(i => i.key === k).length;
+  let key = null, got = null;
+  const p = fxPlay(`<div class="xnight">${xmasNightStars()}</div>
+    <div class="xgift" data-keep><div class="xgiftin">
+      <div class="xgifthead">${SANTA_SVG}<div class="xgiftsay"><b>ホッホッホー！ メリークリスマス！</b>今年もよくがんばったね。好きな「レジェンド」の装備を1つプレゼントしよう！</div></div>
+      <div class="xgiftcards" role="group" aria-label="プレゼントを1つ選ぶ">${keys.map(k => `<button class="xgcard" data-gift="${k}" aria-pressed="false"><em>${esc(S.catalog.slots[G[k].slot])}</em><img src="assets/${G[k].image}" alt=""><span class="rarity">${'★'.repeat(G[k].tier)}</span><b>${esc(G[k].name)}</b><small>${esc(bonusText(G[k]))}</small>${have(k) ? `<i>持ってる ×${have(k)}</i>` : ''}</button>`).join('')}</div>
+      <div class="xgiftgo"><button class="primary" id="xGiftGo" disabled>ほしい装備を1つ選んでね</button><button id="xGiftLater">あとで選ぶ</button></div>
+      <p class="xgiftnote">もらえるのは1年に1つだけ。選んだあとは変えられないよ（12月31日まで選べる）</p>
+    </div></div>`, 0, 'night');
+  const fx = $('fx'), go = $('xGiftGo');
+  fx.onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); fx.done(); } };   // Enter and Space only press the buttons
+  fx.querySelectorAll('[data-gift]').forEach(b => b.onclick = () => {
+    key = b.dataset.gift;
+    fx.querySelectorAll('[data-gift]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+    go.disabled = false; go.textContent = `🎁「${G[key].name}」をもらう！`;
+  });
+  go.onclick = async () => { if (key && await act('santa_gift', { key })) { got = S.event; fx.done(); } };
+  $('xGiftLater').onclick = () => fx.done();
+  return p.then(() => got);
+}
+function xmasGiftGot(e) {
+  const t = S.catalog.gear[e.key];
+  if (!reduceMotion.matches) { confetti(); setTimeout(confetti, 700); }
+  const p = fxPlay(`<div class="rays t5"></div>
+    <div class="gres t5" data-keep><span class="tag">🎅 サンタからのプレゼント</span>
+      <img src="assets/${t.image}" alt=""><p class="rarity">${'★'.repeat(t.tier)}</p><h2>${esc(t.name)}</h2>
+      <p>${esc(bonusText(t))}</p><p class="muted">持ち物に入れたよ。「相棒」の「装備」でつけられるよ</p>
+      <div class="row" style="justify-content:center"><button class="primary" id="xGiftOk">ありがとう！</button></div></div>`, 0, 'light');
+  $('xGiftOk').onclick = () => $('fx').done();
+  $('xGiftOk').focus();
+  return p;
 }
 function xmasRecapFx(e = XM() && XM().now) {
   if (!e) return Promise.resolve();
@@ -476,6 +543,7 @@ function xmasRecapHTML(e) {
     ['🎁', 'あけたまど', `${e.opened}こ`, `25こ中`],
     ...r.challenges.map(c => ['📏', esc(C[c.type].name), `${c.best}${u(c.type)}`, c.before == null ? 'はじめての記録' : c.best > c.before ? `${c.before}${u(c.type)} から ＋${c.best - c.before}！` : `自己ベスト ${c.before}${u(c.type)}`]),
     e.wish && ['💌', 'サンタへのおねがい', e.wish.done ? 'かなった！' : 'あと少し！', `${esc(C[e.wish.type].name)} ${e.wish.target}${u(e.wish.type)}`],
+    e.santa_gift && ['🎅', 'サンタのプレゼント', esc(S.catalog.gear[e.santa_gift].name), ''],
     ...r.buddies.map(b => ['🐾', esc(name(b.buddy)), `Lv.${b.to}`, b.to > b.from ? `Lv.${b.from} から ＋${b.to - b.from}` : '']),
     r.watched && ['👀', '動画を見た', `${r.watched}回`, ''],
     r.chores && ['💡', 'パパの家事', `${r.chores}回`, 'ツリーのライトに なったよ'],

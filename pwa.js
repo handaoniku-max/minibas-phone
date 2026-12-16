@@ -70,7 +70,7 @@ const canShareFile = () => { try { return !!navigator.canShare?.({ files: [new F
 let lastBackup = null;
 function settings() {
   const e = S.economy;
-  Store.get('lastBackup').then(v => { if (v !== lastBackup) { lastBackup = v || ''; if (tab === 'settings') settings(); } }).catch(() => {});
+  Store.get('lastBackup').then(v => { if (v !== lastBackup) { lastBackup = v || ''; if (tab === 'settings') render(); } }).catch(() => {});
   $('content').innerHTML = `
   <div class="grid two">
     <section class="card"><h2>💾 データ</h2>

@@ -120,7 +120,7 @@ function drMenu() {
       <h2>🏃 ドリブルラン <small>1回 ${C.run_cost}GP</small></h2>
       <p>ゲートを選んで仲間をふやし、ゴール前の${esc(sg.boss.name)}をたおそう！ 仲間が0人になったら負け。</p>
       <ul class="small runhow"><li>指を左右にすべらせて動く</li><li>タップでシュート：＋・－のゲートに当てると数字が1ふえる</li><li>上にスワイプでジャンプ：コーンと転がるボールをとびこえる</li><li>青い＋ボールで仲間がふえ、⭐やいいゲートでフィーバーゲージがたまる</li><li>フィーバー中は障害物をふきとばして進む</li><li>ボスの前のパワーゲージをまん中で止めると仲間が2倍</li><li>人数が多いほど列が広がって、障害物をよけにくくなる</li><li>左下の ⏸ で一時停止</li></ul>
-      <div class="runner"><img src="${image(k)}" alt=""><div><b>${esc(name(k))}</b> が走るよ<br><small class="muted">とくい：${t.text}（相棒は「相棒」画面で切りかえ）</small></div></div>
+      <div class="runner"><img src="${image(k)}" alt=""><div><b>${esc(name(k))}</b> が走るよ<br><small class="muted">とくい：${t.text}（相棒は「あいぼう」画面で切りかえ）</small></div></div>
       <p class="gpline">🪙 GP <b>${gp}</b> <span class="muted">／ あと${Math.floor(gp / C.run_cost)}回あそべる</span></p>
       <button class="primary go" id="drGo" ${gp < C.run_cost ? 'disabled' : ''}>ステージ${drSel}をスタート（${C.run_cost}GP）</button>
       ${gp < C.run_cost ? '<p class="muted">GPは、パパの家事・対戦の勝利・おねがい達成でたまるよ</p>' : ''}

@@ -19,21 +19,19 @@
     <div class="logo"><span>🏀</span><div><small>SMALL STEPS, BIG DREAMS</small>ミニバス<br>練習ノート</div></div>
     <nav id="nav" class="navlist">
       <button class="nav" data-tab="home"><i>🏠</i><span>ホーム</span></button>
+      <button class="nav navxmas" data-tab="event" id="navXmas" style="display:none"><i>🎄</i><span>クリスマス</span><em class="navbadge xm" id="navXmasBadge"></em></button>
       <button class="nav" data-tab="practice"><i>📺</i><span>練習</span></button>
-      <button class="nav" data-tab="buddy"><i>🐰</i><span>相棒</span></button>
-      <button class="nav" data-tab="gacha"><i>🎁</i><span>ガチャ</span></button>
-      <button class="nav" data-tab="play"><i>🎮</i><span>ゲーム</span></button>
+      <button class="nav" data-tab="buddy"><i>🐰</i><span>相棒</span><em class="navbadge sp" id="navSp" title="SPはガチャで使うよ"></em></button>
+      <button class="nav" data-tab="play"><i>🎮</i><span>ゲーム</span><em class="navbadge gp" id="navGp" title="GPはゲームで使うよ"></em></button>
       <button class="nav" data-tab="record"><i>📅</i><span>記録</span></button>
-      <button class="nav" data-tab="manager"><i>🐻</i><span>監督</span></button>
+      <button class="nav" data-tab="manager"><i>🐻</i><span>監督</span><em class="navbadge coach" id="navCoach" title="パパの今週の運動量"></em></button>
     </nav>
     <div class="spacer"></div>
-    <button class="nav sub" id="openingBtn"><i>🎬</i><span>オープニング</span></button>
-    <button class="nav sub" data-tab="settings"><i>⚙️</i><span>設定</span></button>
+    <button class="nav sub lockbtn" id="parentBtn" title="おうちの人は2秒長押し"><i>🔒</i><span>おうちの人</span></button>
   </aside>
   <main class="main">
     <div id="hud"></div>
     <div id="content">読み込み中…</div>
-    <footer class="muted">ミニバス練習ノート v3 ／ キャラクター・カットイン・アイテム画像はMicrosoft Copilotで生成。技・能力はゲーム内の表現で、実際の技術の習得判定ではありません。</footer>
   </main>
 </div>
 <div id="notice" role="status" class="notice hidden"></div>
@@ -52,6 +50,7 @@
 <script src="static/gamefx.js"></script>
 <script src="static/dribble.js"></script>
 <script src="static/battle.js"></script>
+<script src="static/duel.js"></script>
 <script src="static/shoot.js"></script>
 <script src="core.js"></script>
 <script src="pwa.js"></script>

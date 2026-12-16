@@ -10,17 +10,16 @@ body.xmas .nav{color:#dcefe3}
 body.xmas .nav:hover:not(:disabled){background:#ffffff1f}
 body.xmas .nav.on,body.xmas .nav.on:hover{background:#d93b3b;color:#fff;box-shadow:0 4px 12px #0005}
 body.xmas .nav.sub{color:#b5d8c3}
+body.xmas .nav .navbadge{background:#ffffff26;color:#fff}
+/* the クリスマス menu item: countdown badge; red and pulsing when a window can be opened */
+.nav .navbadge.xm{background:#fdecec;color:#b62f2f}
+body.xmas .nav .navbadge.xm{background:#ffffff26;color:#fff}
+.nav.navxmas.ready .navbadge.xm{background:#d93b3b;color:#fff}
+@media (prefers-reduced-motion:no-preference){.nav.navxmas.ready .navbadge.xm{animation:xpulse 1.6s ease-in-out infinite}}
+body.xmas .lockbtn{border-color:#ffffff55}
 body.xmas .hud{position:relative;padding-top:18px}
 body.xmas .hud::before{content:'';position:absolute;left:18px;right:18px;top:3px;height:16px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='16'%3E%3Cpath d='M0 3Q15 12 30 3Q45 12 60 3Q75 12 90 3' fill='none' stroke='%232e8a52' stroke-width='2'/%3E%3Ccircle cx='15' cy='10.5' r='3.2' fill='%23e5484d'/%3E%3Ccircle cx='45' cy='10.5' r='3.2' fill='%23f5b400'/%3E%3Ccircle cx='75' cy='10.5' r='3.2' fill='%233b82f6'/%3E%3C/svg%3E") repeat-x}
-.xchip{display:flex;align-items:center;gap:10px;margin-top:12px;border-radius:16px;padding:10px 12px;font-size:14px;line-height:1.3;text-align:left;white-space:normal;background:#fff;border:2px solid #ffd84a;color:#b62f2f}
-.xchip i{font-style:normal;font-size:28px}
-.xchip b{font-size:20px}
-.xchip:hover:not(:disabled){background:#fff8e1}
-.xchip.ready{background:#d93b3b;border-color:#ffd84a;color:#fff}
-.xchip.ready:hover:not(:disabled){background:#c43131}
-@media (prefers-reduced-motion:no-preference){.xchip.ready{animation:xpulse 1.6s ease-in-out infinite}}
 @keyframes xpulse{50%{box-shadow:0 0 0 7px #ffd84a66}}
-@media (max-width:1180px){.xchip{flex-direction:column;gap:0;padding:8px 2px;font-size:10px;text-align:center}.xchip i{font-size:22px}.xchip b{font-size:15px}}
 
 /* ---------- Snow ---------- */
 .snow{position:fixed;inset:0;pointer-events:none;z-index:150;overflow:hidden}
@@ -209,10 +208,10 @@ svg.snowman{display:block;height:100%;width:auto}
 .xsanta p{font-size:20px;font-weight:700}
 .xsanta .xbig{font-size:96px;margin:0;line-height:1}
 @media (prefers-reduced-motion:no-preference){
-  .xsleigh{animation:sleigh 3.6s .2s linear both}
-  .xsanta .xbig{animation:gpop .6s 2.2s cubic-bezier(.2,1.6,.4,1) both}
-  .xsanta h2{animation:rise .5s 2.7s both}
-  .xsanta p:not(.xbig){animation:rise .5s 3s both}
+  .xsleigh{animation:sleigh 7s .2s linear both}
+  .xsanta .xbig{animation:gpop .6s 3.8s cubic-bezier(.2,1.6,.4,1) both}
+  .xsanta h2{animation:rise .5s 4.3s both}
+  .xsanta p:not(.xbig){animation:rise .5s 4.7s both}
 }
 @media (prefers-reduced-motion:reduce){.xsleigh{left:50%;transform:translateX(-50%)}}
 @keyframes sleigh{from{transform:translate(105vw,30px) rotate(-6deg)}50%{transform:translate(40vw,-10px) rotate(4deg)}to{transform:translate(-60vw,20px) rotate(-6deg)}}
@@ -232,3 +231,37 @@ svg.snowman{display:block;height:100%;width:auto}
 .xarch .xrec{grid-template-columns:260px minmax(0,1fr)}
 .recapstrip{background:linear-gradient(90deg,#fff8d6,#fff);border-color:#ffd84a}
 @media (max-width:1180px){.xrec,.xarch .xrec{grid-template-columns:1fr}.xrectree{max-width:260px;margin:0 auto}.xrecbody li{grid-template-columns:30px 120px auto 1fr}}
+
+/* ---------- サンタのプレゼント: Santa and the five legend pieces ---------- */
+.giftstrip{background:linear-gradient(90deg,#ffe9e9,#fff8d6);border-color:#d93b3b}
+.xgift{position:absolute;inset:0;overflow:auto;display:grid;cursor:default;color:#fff;text-align:center}
+.xgiftin{margin:auto;padding:16px;width:min(960px,100%)}
+.xgifthead{display:flex;align-items:center;justify-content:center;gap:26px;margin-bottom:14px}
+.santa{display:block;width:auto;height:min(230px,32vh);flex:none;filter:drop-shadow(0 6px 14px #0006)}
+.santawave{transform-box:fill-box;transform-origin:90% 95%}
+.xgiftsay{position:relative;max-width:440px;background:#fff;color:var(--ink);border-radius:22px;padding:16px 20px;text-align:left;font-size:17px;font-weight:700;line-height:1.7;word-break:auto-phrase}
+.xgiftsay b{display:block;font-size:21px;color:#b62f2f}
+.xgiftsay::before{content:'';position:absolute;left:-13px;top:50%;margin-top:-10px;border:10px solid transparent;border-right:14px solid #fff;border-left:0}
+.xgiftcards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.xgcard{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:0;padding:10px 6px 12px;border-radius:18px;border:4px solid #fff;background:#fff;color:var(--ink);white-space:normal;line-height:1.35;cursor:pointer}
+.xgcard:hover:not(:disabled){background:#fffbe6}
+.xgcard em{font-style:normal;font-size:12px;font-weight:700;color:var(--muted)}
+.xgcard img{width:100px;height:100px;object-fit:contain}
+.xgcard .rarity{font-size:15px;color:#9b5cff}
+.xgcard b{font-size:14px}
+.xgcard small{font-size:12px;color:var(--green);font-weight:700}
+.xgcard i{font-style:normal;font-size:12px;font-weight:700;background:#eef1f6;border-radius:8px;padding:0 8px}
+.xgcard.on{border-color:#ffcc4d;background:#fffbe6;box-shadow:0 0 0 4px #d93b3b,0 0 30px #ffe066}
+.xgiftgo{display:flex;justify-content:center;gap:12px;margin-top:16px}
+.xgiftgo .primary{min-width:360px;font-size:18px}
+.xgiftgo .primary:disabled{opacity:1;background:#ffffff24;border-color:#ffffff24;color:#fff}
+.xgiftgo #xGiftLater{font-size:16px;background:transparent;color:#fff;border-color:#ffffff80}
+.xgiftnote{margin:10px 0 0;font-size:14px;color:#dbe7f5}
+@media (prefers-reduced-motion:no-preference){
+  .xgifthead .santa{animation:santain .8s cubic-bezier(.2,1.5,.4,1) both}
+  .santawave{animation:santawave 1s .8s ease-in-out infinite}
+  .xgiftsay{animation:gpop .45s .6s cubic-bezier(.2,1.6,.4,1) both}
+  .xgiftcards,.xgiftgo,.xgiftnote{animation:rise .5s 1.1s both}
+}
+@keyframes santain{from{opacity:0;transform:translateX(-120px) rotate(-8deg)}to{opacity:1;transform:none}}
+@keyframes santawave{50%{transform:rotate(-14deg)}}

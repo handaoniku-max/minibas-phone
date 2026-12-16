@@ -16,7 +16,6 @@ button:hover:not(:disabled){background:inherit}
 .nav.sub{color:#5a6477}
 .nav:hover:not(:disabled){background:none}
 .nav.on,.nav.on:hover{background:var(--orange);color:#fff;box-shadow:none}
-footer{margin:20px 0 0;font-size:10px}
 
 /* ---------- 上のバー（Lv・経験値・GP・SP） ---------- */
 .hud{flex-wrap:wrap;gap:6px 10px;padding:8px 10px;margin-bottom:12px;border-radius:18px;position:sticky;top:max(6px,env(safe-area-inset-top));z-index:40}
@@ -28,7 +27,6 @@ footer{margin:20px 0 0;font-size:10px}
 .hud .xp small{font-size:12px}
 .hud .lv{font-size:14px;padding:2px 8px}
 .hud .grow{display:none}
-.hud .hudcoach,.hud .gachabtn{display:none}
 .hud .pill{padding:5px 11px;font-size:14px;margin-left:auto}
 .hud .pill+.pill{margin-left:0}
 
@@ -88,7 +86,10 @@ body.battle-mode .notice{top:max(8px,env(safe-area-inset-top));bottom:auto}
 .updatebar button{padding:6px 12px;min-height:40px}
 
 /* ---------- クリスマス（12月）：PC版 xmas.css の上に ---------- */
-#sideXmas{display:none}   /* 下のタブバーには入れない（カレンダーはホームにある） */
+/* 下のバーの「クリスマス」：文字を少し小さく。まどがあけられる日は 🎄 に赤い点 */
+.nav.navxmas span{font-size:9.5px;letter-spacing:-1px}
+.nav.navxmas.ready i{position:relative}
+.nav.navxmas.ready i::after{content:'';position:absolute;top:0;right:-4px;width:9px;height:9px;border-radius:50%;background:#d93b3b;border:2px solid #fff}
 body.xmas .side{background:linear-gradient(180deg,#1f6443,#164b32);border-top:0}
 body.xmas .side::before{height:10px;background-size:60px 10px}
 body.xmas .nav.sub{color:#b5d8c3}
@@ -128,6 +129,20 @@ body.xmas .hud{position:sticky;padding-top:16px}
 .xrecbody li b{font-size:17px}
 .xrecbody li small{grid-column:2/-1}
 .xpraise{font-size:16px}
+.xgiftin{padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+.xgifthead{gap:16px;margin-bottom:12px}
+.santa{height:130px}
+.xgiftsay{padding:10px 12px;font-size:14px;line-height:1.55}
+.xgiftsay b{font-size:15px}
+.xgiftcards{grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.xgcard{grid-column:span 2;padding:6px 4px 8px;border-width:3px;border-radius:14px}
+.xgcard:nth-child(n+4){grid-column:span 3}
+.xgcard img{width:68px;height:68px}
+.xgcard b{font-size:12px}
+.xgcard small,.xgcard i,.xgcard em{font-size:11px}
+.xgiftgo{flex-direction:column;margin-top:12px}
+.xgiftgo .primary{min-width:0;font-size:16px;white-space:normal}
+.xgiftnote{font-size:12px}
 .xbtstage{padding:8px 10px}
 .xbti{font-size:28px}
 .xwnum b{font-size:36px;min-width:90px}
@@ -180,3 +195,41 @@ body.xmas .hud{position:sticky;padding-top:16px}
 .qzsum img{width:90px;height:90px}
 .qzgo{flex-direction:column;align-items:stretch}
 .rcards{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* ---------- 新しいメニュー（2026-12-07）：下のバーに 6つ＋🔒 ---------- */
+.nav .navbadge{display:none}          /* SP・GP は上のバーに出ている */
+.side .lockbtn{flex:0 0 46px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.side .lockbtn span{display:none}     /* 🔒 だけ。2秒長押しで おうちの人 */
+.nav span{white-space:nowrap}
+.hud .pill.bell{padding:5px 9px}
+.hud .pill.bell span{display:none}
+.parenthead{flex-wrap:wrap;gap:8px}
+/* きょう：ミッションと帯を 1れつに */
+.mrow{grid-template-columns:28px minmax(0,1fr) auto;gap:8px}
+.mrow button{min-width:72px;padding:6px 10px;font-size:14px}
+.bigrec{width:100%}
+.homebands{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:12px}
+.hband{padding:10px 12px;gap:10px}
+.wcells{gap:3px}
+/* きろくシート */
+.opts{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.opt{font-size:13px;padding:8px 4px}
+.sheetbody{min-height:0}
+.sheetlist{max-height:46dvh}
+.sheetlist .qrow{grid-template-columns:56px minmax(0,1fr);grid-template-areas:"th t" "w p";gap:6px 8px}
+.sheetlist .qrow>.qthumb{grid-area:th;width:56px}
+.sheetlist .qrow>.t{grid-area:t}
+.sheetlist .qrow>:nth-child(3){grid-area:w}
+.sheetlist .qrow>:nth-child(4){grid-area:p}
+.sheetlist .qrow button{font-size:13px;padding:8px 4px}
+/* あいぼう：すがた・もちもの */
+.bprofile.wide{grid-template-columns:minmax(0,1fr);gap:10px;text-align:center}
+.bprofile.wide .bpr .row{justify-content:center}
+.inv{grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}
+.itile img{width:48px;height:48px}
+.itemdetail{flex-direction:column;text-align:center;gap:8px}
+#exchangeDup{width:100%;white-space:normal}
+/* きろく：ベスト */
+.bestrow{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 12px}
+.bestrow .small{grid-column:1/-1;order:3}
+.bestrow button{grid-row:1/3;grid-column:2}

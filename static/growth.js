@@ -39,13 +39,21 @@ function pickCard() {
       <button class="${free ? 'done' : 'primary'}" data-pickfree="${esc(cat)}" ${free ? 'disabled' : ''}>${free ? '✓ 練習した' : '練習した！ ＋5'}</button></div></div>
     ${hint}</section>`;
 }
-// チャレンジの日: from Saturday, while this week has no challenge record.
-function challengeStrip() {
-  if (!S.growth.challenge.remind || date !== today()) return '';
-  return `<section class="gstrip"><span class="gsi">📏</span><div><b>今日は チャレンジの日！</b><small>今週は まだ チャレンジを 記録していないよ。記録すると SP＋${S.catalog.challenge_week_sp}（1週間に1回）</small></div>
-    <button class="primary" data-gochallenge="1">チャレンジへ</button></section>`;
+// The thin band on きょう: this week's days and the goal. The full card (streak, badges, the challenge of the week) is in きろく.
+function weekBand() {
+  const w = S.growth.week, C = S.catalog, n = w.this_week, goal = w.goal;
+  const cells = weekCells().map(([ds, wd, p, g, m]) => `<b class="${p ? 'ok' : g || m ? 'other' : ''} ${ds === today() ? 'now' : ''}" title="${jpDate(ds)}">${wd}</b>`).join('');
+  return `<button class="hband wk" data-gotab="record" data-rsub="growth" title="くわしくは「記録」"><span class="hbi">🗓️</span><span class="hbt"><b>今週の目標 ${Math.min(n, goal)}/${goal}日</b>
+    <small>${w.done ? `🎯 達成！ SP＋${C.week_sp}` : `あと${goal - n}日で SP＋${C.week_sp}`}${w.current ? ` ・ 🔥${w.current}週連続` : ''}</small></span><span class="wcells">${cells}</span></button>`;
 }
-// The weekly card on Home: this week's days, the goal, weeks in a row and the challenge of the week.
+// [date, weekday, practiced, 練習試合, challenge] for Monday..Sunday of this week
+function weekCells() {
+  const now = new Date(today() + 'T00:00'), mon = new Date(now); mon.setDate(now.getDate() - (now.getDay() + 6) % 7);
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); const ds = iso(d);
+    return [ds, WDAY[i], S.data.activities.some(a => a.date === ds && a.type === 'practice'), !!scrimOn(ds), S.data.measures.some(r => r.date === ds)]; });
+}
+// The weekly card on きろく ＞ ふりかえり: this week's days, the goal, weeks in a row and the challenge of the week.
 function weekCard() {
   const now = new Date(today() + 'T00:00'), mon = new Date(now); mon.setDate(now.getDate() - (now.getDay() + 6) % 7);
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -58,7 +66,7 @@ function weekCard() {
     return `<div>${WDAY[i]}<div class="d ${p.length ? 'st-' + p[0].buddy : practicedOn(ds) ? 'st-other' : ''} ${ds === today() ? 'today' : ''} ${ds > today() ? 'future' : ''}">${main}${watched ? '<span class="w">👀</span>' : ''}${g && p.length ? '<span class="g">🏆</span>' : ''}</div></div>`;
   }).join('');
   const next = w.badges.find(b => !b.earned);
-  const streak = w.current ? `🔥 <b>${w.current}</b>週れんぞく たっせい中` : w.best ? `さいこう ${w.best}週れんぞく` : '目標を つづけると バッジが もらえるよ';
+  const streak = w.current ? `🔥 <b>${w.current}</b>週連続 たっせい中` : w.best ? `さいこう ${w.best}週連続` : '目標を つづけると バッジが もらえるよ';
   return `<section class="card"><h2>🗓️ 今週 <small>月〜日 ・ くわしくは「記録」</small></h2><div class="week">${cells}</div>
     <p class="weekmsg">今週 <b>${n}</b> / ${goal}日 練習！ <span class="muted">${w.done ? `🎯 目標たっせい！ SP＋${C.week_sp}` : n ? `あと${goal - n}日で 目標たっせい（SP＋${C.week_sp}）` : `1週間に ${goal}日 練習しよう`}</span></p>
     <div class="gbar wgoal"><div style="width:${Math.min(100, n / goal * 100)}%"></div></div>
@@ -68,14 +76,14 @@ function weekCard() {
 
 /* ================= Record: 📈 ふりかえり ================= */
 function badgeGrid(w) {
-  return `<div class="badges">${w.badges.map(b => `<div class="badge ${b.earned ? 'got' : ''}"><span>${b.earned ? b.icon : '🔒'}</span><b>${esc(b.name)}</b><small>${b.weeks}週れんぞく ／ SP＋${b.sp}</small></div>`).join('')}</div>`;
+  return `<div class="badges">${w.badges.map(b => `<div class="badge ${b.earned ? 'got' : ''}"><span>${b.earned ? b.icon : '🔒'}</span><b>${esc(b.name)}</b><small>${b.weeks}週連続 ／ SP＋${b.sp}</small></div>`).join('')}</div>`;
 }
 function growthArchive() {
   const w = S.growth.week, C = S.catalog;
   const dots = w.weeks.map((ok, i) => `<span class="wdot ${ok ? 'ok' : ''} ${i === w.weeks.length - 1 ? 'now' : ''}" title="${i === w.weeks.length - 1 ? '今週' : `${w.weeks.length - 1 - i}週まえ`}">${ok ? '✓' : ''}</span>`).join('');
   const months = S.growth.months.filter(m => m.days || m.practices || m.watched || m.quiz);
   return `<section class="card"><h2>🗓️ 週の目標 <small>1週間（月〜日）に ${w.goal}日 練習すると SP＋${C.week_sp}</small></h2>
-      <p class="streak">いま <b>${w.current}</b>週れんぞく <span class="muted">／ さいこう記録 ${w.best}週 ／ これまでに ${w.met}週 たっせい</span></p>
+      <p class="streak">いま <b>${w.current}</b>週連続 <span class="muted">／ さいこう記録 ${w.best}週 ／ これまでに ${w.met}週 たっせい</span></p>
       ${w.weeks.length ? `<div class="wdots"><small class="muted">さいきんの ${w.weeks.length}週</small>${dots}</div>` : ''}
       ${badgeGrid(w)}
       <p class="muted small">練習・チャレンジの記録・練習試合の どれかが ある日を 1日と 数えるよ。バッジは さいこう記録で きまるので、一度 とったら 消えないよ。</p></section>
@@ -121,7 +129,7 @@ function growthNews(before, next) {
 function weekBadgeFx(b) {
   if (!reduceMotion.matches) confetti();
   return fxPlay(`<div class="rays t3"></div>
-    <div class="gres t3"><span class="tag">週の目標 ${b.weeks}週れんぞく！</span>
+    <div class="gres t3"><span class="tag">週の目標 ${b.weeks}週連続！</span>
       <p class="badgebig">${b.icon}</p><h2>バッジ「${esc(b.name)}」をゲット！</h2>
       <p>${b.weeks}週 つづけて がんばったね ／ SP＋${b.sp}</p></div>`, 4200, 'light');
 }
@@ -140,7 +148,7 @@ function monthRecapCheck() {
   const month = S.growth?.recap;
   if (!month || monthBusy || busy || $('dialog').open) return;
   // the game scripts load after this one: the first render may come before they are there
-  if ((typeof BT !== 'undefined' && BT) || (typeof RUN !== 'undefined' && RUN) || (typeof DR !== 'undefined' && DR) || isMatchPlaying()) return;
+  if ((typeof BT !== 'undefined' && BT) || (typeof RUN !== 'undefined' && RUN) || (typeof DR !== 'undefined' && DR) || (typeof DUEL !== 'undefined' && DUEL) || isMatchPlaying()) return;
   monthBusy = true;
   celebrate(async () => {
     try { if (await act('recap_seen', { month })) await monthRecapFx(S.growth.months.find(m => m.month === month)); } finally { monthBusy = false; }

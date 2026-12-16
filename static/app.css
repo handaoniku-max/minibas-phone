@@ -65,12 +65,32 @@ footer{text-align:center;margin-top:30px;font-size:12px}
 .nav.sub{font-size:14px;min-height:42px;padding:8px 16px;color:#8a93a3}
 .nav.sub i{font-size:20px}
 .side .spacer{flex:1}
+.nav .navbadge{margin-left:auto;font-style:normal;font-size:13px;font-weight:900;border-radius:99px;padding:1px 8px;background:#f1ece4;color:#5a6477;white-space:nowrap}
+.nav .navbadge:empty{display:none}
+.nav .navbadge.sp{background:#ece6ff;color:#4b3b9a}
+.nav .navbadge.gp{background:#fff1c2;color:#7a5600}
+.nav .navbadge.coach.ok{background:var(--green-l);color:var(--green)}
+.nav .navbadge.coach.warn{background:#fbe3e7;color:var(--danger)}
+.nav.on .navbadge{background:#ffffff33;color:#fff}
+/* 🔒 おうちの人: a quiet button that fills up while it is held */
+.lockbtn{position:relative;overflow:hidden;border:1.5px dashed #d9cbb8;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.lockbtn::after{content:'';position:absolute;left:0;top:0;bottom:0;width:0;background:#f07a3633;pointer-events:none}
+.lockbtn.holding::after{width:100%;transition:width 2s linear}
+.lockbtn.on{border-style:solid}
+/* おうちの人 screen */
+.parenthead{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#2f3b52;color:#fff;border-radius:var(--r-lg);padding:16px 22px;margin-bottom:16px}
+.parenthead h1{margin:0;font-size:24px}
+.parenthead .muted{color:#d5dbe6;margin:4px 0 0}
+.parenthead button{color:var(--ink);flex:none}
+.adminlist{max-height:420px;overflow-y:auto;margin-top:10px}
+.adminlist .acts.admin{flex:none;display:flex;gap:6px}
 .main{padding:20px 28px 30px;max-width:1260px;width:100%}
 @media (max-width:1180px){
   .app{grid-template-columns:86px minmax(0,1fr)}
   .side{padding:16px 8px}
   .logo div{display:none}.logo{justify-content:center;padding-bottom:10px}
   .nav,.nav.sub{flex-direction:column;gap:2px;font-size:12px;padding:8px 2px;text-align:center}
+  .nav .navbadge{margin-left:0;font-size:11px;padding:0 5px}
   .main{padding:16px 20px 30px}
 }
 
@@ -91,7 +111,7 @@ button.pill{border:0;min-height:0;cursor:pointer;transition:transform .12s,box-s
 button.pill:hover{transform:translateY(-1px);box-shadow:0 3px 10px #f07a3633}
 
 /* Game picker (ゲーム screen) */
-.gamepick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.gamepick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
 .gamepick button{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:var(--r-md);border:3px solid var(--line);background:#fff;text-align:left;white-space:normal;min-height:0;box-shadow:var(--shadow);transition:transform .12s,border-color .12s}
 .gamepick button:hover{transform:translateY(-2px);border-color:#f7c7a3}
 .gamepick button.on{border-color:var(--orange);background:var(--orange-l)}
@@ -140,6 +160,66 @@ button.pill:hover{transform:translateY(-1px);box-shadow:0 3px 10px #f07a3633}
 .qrow .t{min-width:0}
 .qrow .t b{display:block;font-size:15.5px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qrow button{width:100%;padding:8px 6px;font-size:15px}
+.today{display:flex;flex-direction:column;align-self:stretch}
+/* きょう: missions, bands, event screen */
+.missions{display:flex;flex-direction:column;align-self:stretch;margin:0}
+.missions h2 small{margin-left:auto;font-size:14px;font-weight:800;color:var(--green)}
+.mlist{flex:1}
+.mrow{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:12px;padding:7px 0;border-top:1px solid #f4ece2}
+.mrow:first-child{border-top:0}
+.mbox{width:28px;height:28px;border-radius:9px;border:2.5px solid #dccbb5;display:grid;place-items:center;font-weight:900;color:#fff;font-size:16px}
+.mbox.info{border:0;font-size:22px}
+.mrow.ok .mbox{background:var(--green);border-color:var(--green)}
+.mt b{display:block;font-size:17px;line-height:1.35}
+.mrow.ok .mt b{color:var(--muted)}
+.mt small{display:block;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow button{min-width:96px;min-height:40px;padding:6px 14px}
+.homebands{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;margin-top:20px}
+.homebands.one{grid-template-columns:minmax(0,1fr)}
+.hband{display:flex;align-items:center;gap:14px;text-align:left;background:#fff;border:0;border-radius:var(--r-lg);padding:12px 18px;box-shadow:var(--shadow);white-space:normal;min-height:0;font-weight:normal}
+.hbi{font-size:28px;flex:none}
+.hbt{flex:1;min-width:0}
+.hbt b{display:block;font-size:17px}
+.hbt small{display:block;color:var(--muted);font-size:13px}
+.wcells{display:grid;grid-template-columns:repeat(7,30px);gap:5px;flex:none}
+.wcells b{display:grid;place-items:center;height:30px;border-radius:9px;background:#f6efe6;font-size:13px;color:var(--muted)}
+.wcells b.ok{background:var(--orange);color:#fff}
+.wcells b.other{background:var(--orange-l);color:var(--orange-d)}
+.wcells b.now{box-shadow:inset 0 0 0 2px var(--navy)}
+.hband.xmas{background:#fdf0f0;border:2px solid #f5c9c9}
+.hband.xmas.ready{border-color:#d93b3b;background:#fff3e0}
+.hbgo{font-weight:900;color:#c2412d;flex:none}
+.eventhead{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#b8322f;color:#fff;border-radius:var(--r-lg);padding:14px 22px;margin-bottom:16px}
+.eventhead h1{margin:0;font-size:26px}
+.eventhead button{color:var(--ink);flex:none}
+.pill.bell{font-size:15px;background:#f1ece4;color:#5a6477;position:relative}
+.pill.bell.new::after{content:'';position:absolute;top:4px;right:6px;width:9px;height:9px;border-radius:50%;background:#e0453a}
+.pickmodal .card{box-shadow:none;margin:0}
+.todaylist{flex:1}
+.todaylist ul{list-style:none;margin:0;padding:0}
+.todaylist li{display:flex;align-items:baseline;gap:8px;padding:9px 2px;border-top:1px solid #f4ece2;font-size:16px;min-width:0}
+.todaylist li:first-child{border-top:0}
+.todaylist li span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.todaylist li b{white-space:nowrap}
+.todaylist .empty{text-align:center;padding:28px 0}
+.bigrec{width:100%;font-size:22px;padding:18px;border-radius:18px;margin-top:12px}
+/* きろくシート */
+.sheet{display:grid;gap:14px}
+.sheetday{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:17px}
+.sheetday input{padding:6px 10px;min-height:40px;font-weight:700}
+.sheetday .small,.sheetday button{min-height:38px;padding:6px 14px;font-size:14px}
+.opts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.opt{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border:2.5px solid var(--line);border-radius:16px;background:#fff;font-size:17px;white-space:normal;line-height:1.25}
+.opt i{font-style:normal;font-size:26px}
+.opt small{font-weight:600;color:var(--muted);font-size:12px}
+.opt.on,.opt.on:hover{border-color:var(--orange);background:var(--orange-l)}
+.sheetbody{min-height:260px;display:flex;flex-direction:column;gap:10px}
+.sheetbody .search{width:100%}
+.sheetlist{max-height:50vh;overflow-y:auto}
+.sheetlist .qrow{grid-template-columns:96px minmax(0,1fr) 112px 130px}
+.sheetbody .chips{margin:0}
+.sheetgo{width:100%;font-size:19px;padding:14px}
+.sheetbody .scrim{margin-top:0}
 .nomovie{margin-top:12px;background:#fff8ef;border-radius:var(--r-md);padding:12px 14px}
 .nomovie .chips{margin:8px 0}
 .nomovie .go{width:100%;font-size:17px}
@@ -801,3 +881,38 @@ em.good{font-style:normal;color:#1f8a48;font-weight:900}em.bad{font-style:normal
 .rcard small{font-size:12.5px;color:var(--muted);line-height:1.45}
 .rcard.got{background:#fffaf0;box-shadow:0 0 0 2px #f3d27a inset}
 .rcard.locked{opacity:.45}
+
+/* ===== あいぼう: すがた / もちもの (stage 4) ===== */
+.bprofile.wide{display:grid;grid-template-columns:minmax(220px,340px) 1fr;gap:24px;align-items:center;text-align:left}
+.bprofile.wide .bpl{text-align:center}
+.bprofile.wide .bpr .row{justify-content:flex-start}
+.inv{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin-top:8px}
+.itile{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 6px;min-height:0;background:#fff;border:2px solid var(--line,#e6e0d6);border-radius:14px;color:var(--ink)}
+.itile:hover{border-color:var(--orange)}
+.itile img{width:64px;height:64px;object-fit:contain}
+.itile .rarity{font-size:12px}
+.itile em{position:absolute;top:4px;right:6px;font-style:normal;font-weight:800;font-size:13px;background:var(--orange-l);color:var(--orange-d);border-radius:8px;padding:0 6px}
+.itile small{font-size:11.5px;color:var(--orange-d);font-weight:700;line-height:1.2}
+.itile.worn{border-color:var(--orange)}
+.itile.tool{background:#f6f8fb}
+.itemdetail{display:flex;gap:18px;align-items:center}
+.itemdetail img{width:120px;height:120px;object-fit:contain}
+.rarity.big{font-size:22px;margin:0}
+/* ===== きろく > ベスト ===== */
+.bestlist{display:grid;gap:8px;margin-top:6px}
+.bestrow{display:grid;grid-template-columns:200px 150px 1fr auto;gap:12px;align-items:center;padding:10px 14px;border-radius:14px;background:var(--soft)}
+.bestrow .bestv{font-size:24px;font-weight:900;color:var(--orange-d)}
+.bestrow .bestv small{font-size:14px;margin-left:2px}
+.bestrow .up{color:var(--green)}
+.bestrow.none{opacity:.75}
+/* ===== まとめて追加 ===== */
+.bulklist{display:grid;gap:6px;margin-top:10px;max-height:40vh;overflow-y:auto}
+.bulkrow{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;align-items:center}
+.bulkrow .tag{text-align:center}
+.bulkrow input{width:100%;padding:6px 10px;min-height:38px}
+.bulkrow.off{opacity:.55}
+
+/* ===== 1on1 (duel.js) ===== */
+.duelkeys{width:100%;border-collapse:collapse;font-size:15px}
+.duelkeys th,.duelkeys td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.duelkeys kbd{display:inline-block;padding:2px 9px;border:2px solid var(--line);border-bottom-width:4px;border-radius:8px;background:#fff;font:800 15px sans-serif;white-space:nowrap}

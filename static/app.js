@@ -20,10 +20,13 @@ const jpDate = ds => `${Number(ds.slice(5, 7))}月${Number(ds.slice(8))}日（${
 function render() {
   if (OP.audio && !$('dialog').open) opStop();
   document.body.classList.toggle('battle-mode', tab === 'play' && playTab === 'match' && !!S.match);
-  document.querySelectorAll('.side [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  const navTab = tab === 'gacha' ? 'buddy' : tab;   // ガチャ is a page of 相棒
+  document.querySelectorAll('.side [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === navTab));
+  $('parentBtn').classList.toggle('on', tab === 'settings');
   xmasTheme();
   hud();
-  ({ home, practice, buddy, play, gacha, record, settings, manager })[tab]();
+  // tab 'settings' is the おうちの人 screen (the name is kept so the phone version's settings() still plugs in)
+  ({ home, practice, buddy, play, gacha, record, settings: parentScreen, manager, event: eventScreen })[tab]();
   xmasSantaCheck();
   monthRecapCheck();
 }
@@ -42,23 +45,19 @@ function hud() {
     const face = `<img class="face ${k}" id="hudFace" alt="">`;
     $('hud').innerHTML = `<div class="hud">
       ${hat ? `<span class="hatbox hb-face">${face}<span class="hatlayer"><span class="hat" id="hudHat">${hatPic()}</span></span></span>` : face}
-      <div class="who"><b id="hudName"></b><small>${label(k)}・育成中</small></div>
+      <div class="who"><b id="hudName"></b><small>${label(k)}</small></div>
       <div class="xp"><span class="lv" id="hudLv"></span><div class="xpbar"><div id="hudBar"></div></div><small id="hudNext"></small></div>
       <div class="grow"></div>
-      <button class="hudcoach" id="hudCoach" title="監督（パパ）の今週の運動量"><img id="hudCoachImg" alt=""><span id="hudCoachTxt"></span></button>
-      <button class="pill" id="hudGp" title="GPはゲームで使うよ"></button>
-      <button class="pill" id="hudSp" title="SPはガチャで使うよ"></button>
-      <button class="primary gachabtn" id="hudGacha">🎁 ガチャ</button></div>`;
-    $('hudGacha').onclick = () => goTab('gacha');
-    $('hudCoach').onclick = () => goTab('manager');
+      <button class="pill bell" id="hudNews" title="アプリのお知らせ">🔔 お知らせ</button>
+      <button class="pill sp" id="hudSp" title="SPはガチャで使うよ"></button>
+      <button class="pill gp" id="hudGp" title="GPはゲームで使うよ"></button></div>`;
     $('hudGp').onclick = () => goTab('play');
     $('hudSp').onclick = () => goTab('gacha');
+    $('hudNews').onclick = newsModal;
   }
+  const newest = typeof newsList === 'function' && newsList()[0];
+  $('hudNews').classList.toggle('new', !!newest && (new Date(today()) - new Date(newest.date)) / 864e5 <= 7);
   const c = S.coach, q = S.catalog.coach_quota;
-  $('hudCoachImg').src = coachImg(c.look);
-  $('hudCoachTxt').innerHTML = `パパの運動 今週 <b>${Math.min(c.this_week, q)}/${q}</b>`;
-  $('hudCoach').classList.toggle('warn', c.rebound);
-  $('hudCoach').classList.toggle('ok', c.this_week >= q);
   $('hudGp').textContent = `🪙 GP ${c.gp.available}`;
   $('hudFace').src = image(k);
   $('hudName').textContent = name(k);
@@ -66,12 +65,21 @@ function hud() {
   $('hudBar').style.width = (s.xp % 20) * 5 + '%';
   $('hudNext').textContent = `次まで ${20 - s.xp % 20}`;
   $('hudSp').textContent = `💎 SP ${e.available}`;
+  // Each point is also shown on the menu item where it is spent; Papa's weekly exercise moved off the bar to パパかんとく.
+  $('navSp').textContent = `SP ${e.available}`;
+  $('navGp').textContent = `GP ${c.gp.available}`;
+  $('navCoach').textContent = `${Math.min(c.this_week, q)}/${q}`;
+  $('navCoach').classList.toggle('ok', c.this_week >= q);
+  $('navCoach').classList.toggle('warn', c.rebound);
   if ($('hudHat')) $('hudHat').style.cssText = hatVars(k + s.look);
   xmasChip();
 }
 function seg(attr, current, items) {
   return `<div class="seg">${items.map(([k, l]) => `<button data-${attr}="${k}" class="${k === current ? 'on' : ''}">${l}</button>`).join('')}</div>`;
 }
+// ガチャ lives under あいぼう: the two pages share one tab row.
+let buddyPage = 'look';
+const buddyTabs = () => seg('btab', tab === 'gacha' ? 'gacha' : buddyPage, [['look', '🐰 プロフィール'], ['gear', '👟 装備'], ['power', '📊 能力・技'], ['gacha', '🎁 ガチャ']]);
 const practiceTabs = () => seg('prtab', practiceTab, [['videos', '📺 動画'], ['challenge', '📏 チャレンジ']]);
 // Big cards instead of a small segmented control, so the mini games are easy to notice.
 function playTabs() {
@@ -80,11 +88,13 @@ function playTabs() {
     ['match', '⚔️', '3on3対戦', 'ライバルチームと試合', b.left ? `今日あと${b.left}回・勝つとGP` : '今日はおしまい', true],
     ['battle', '🐾', 'あいぼうバトル', '3人でターンバトル', `1回 ${cost}GP`, gp >= cost],
     ['run', '🏃', 'ドリブルラン', 'じゃまをかわしてゴールへ', `1回 ${cost}GP`, gp >= cost],
-    ['shoot', '🏀', 'シュートラッシュ', 'ねらってシュート連発', `1回 ${cost}GP`, gp >= cost]];
+    ['shoot', '🏀', 'シュートラッシュ', 'ねらってシュート連発', `1回 ${cost}GP`, gp >= cost],
+    ...(S.duel ? [['duel', '⛹️', '1on1', '5本先取・矢印キーで勝負', S.duel.today ? '今日のSPはゲット済み' : `勝つとSP＋${S.duel.sp}（1日1回）`, true]] : []),
+    ...(S.quiz?.total ? [['quiz', '🧠', 'ルールクイズ', '練習・ルールカード', 'GPは使わない', true]] : [])];
   return `<div class="gamepick">${games.map(([k, i, t, d, n, ok]) => `<button data-pltab="${k}" class="${k === playTab ? 'on' : ''}">
     <i>${i}</i><span><b>${t}</b><small>${d}</small><em class="${ok ? '' : 'short'}">${n}</em></span></button>`).join('')}</div>`;
 }
-const recordTabs = () => seg('rtab', recordTab, [['calendar', '📅 カレンダー'], ['growth', '📈 ふりかえり'], ['activities', '📝 練習・視聴'], ['matches', '🏆 試合'], ...(S.xmas?.years?.length ? [['xmas', '🎄 クリスマス']] : [])]);
+const recordTabs = () => seg('rtab', recordTab, [['calendar', '📅 カレンダー'], ['growth', '📈 ふりかえり'], ['best', '👑 ベスト'], ['matches', '🏆 試合'], ...(S.xmas?.years?.length ? [['xmas', '🎄 クリスマス']] : [])]);
 
 /* ================= Rewards and quick undo ================= */
 // Called by act() after every successful action. Returning true suppresses the plain toast.
@@ -104,14 +114,14 @@ function onActed(action, before, next) {
     for (const s of skillUps) celebrate(() => skillFx(k, s, n.skills[s]));
     const news = [growthNews(before, next), xmasNews(before, next)].filter(Boolean).join('　');
     if (news) tell(news);
-    celebrate(() => offerUndo(`${added.type === 'watch' ? '視聴' : '練習'}を記録しました`, () => act('undo', { id: added.id })));
+    celebrate(() => offerUndo(`${added.type === 'watch' ? '見た' : '練習'}を記録したよ`, () => act('undo', { id: added.id })));
     if (playerId && $('playerActs')) playerButtons();
     return true;
   }
   if (action === 'measure') {
     const known = new Set(before.data.measures.map(r => r.id));
     const added = next.data.measures.find(r => !known.has(r.id));
-    if (added) offerUndo('チャレンジを記録しました', () => act('unmeasure', { id: added.id }));
+    if (added) offerUndo('チャレンジを記録したよ', () => act('unmeasure', { id: added.id }));
     const news = [growthNews(before, next), xmasNews(before, next)].filter(Boolean).join('　');
     if (news) { tell(next.message + '　' + news); return true; }
     return false;
@@ -120,13 +130,13 @@ function onActed(action, before, next) {
     const k = next.data.active;
     reward(image(k), `SP＋${next.event.gain}`, '練習試合おつかれさま！', true);
     if (!reduceMotion.matches) confetti();
-    offerUndo('練習試合を記録しました', () => act('unscrimmage', { id: next.event.id }));
+    offerUndo('練習試合を記録したよ', () => act('unscrimmage', { id: next.event.id }));
     const news = [growthNews(before, next), xmasNews(before, next)].filter(Boolean).join('　');   // in December a 練習試合 also opens the day's window
     if (news) tell(news);
     return true;
   }
   if (action === 'fuse') { celebrate(() => fuseFx(next.event)); return true; }
-  if (action === 'recap_seen' || action === 'quiz_answer') return true;   // the quiz shows its own result
+  if (action === 'recap_seen' || action === 'quiz_answer' || action === 'santa_gift') return true;   // the quiz and Santa's present show their own result
   if (action === 'xmas_open') {
     celebrate(() => xmasOpenFx(next.event));
     if (next.xmas?.now?.secret && !before.xmas?.now?.secret) celebrate(xmasSecretFx);   // the 10th window
@@ -149,10 +159,10 @@ function onActed(action, before, next) {
     return true;
   }
   if (action === 'request') { reward(coachImg(next.coach.look), '🙏', next.message); return true; }
-  if (action === 'chore_undo') { hideUndo(); tell('取り消しました'); return true; }
+  if (action === 'chore_undo') { hideUndo(); tell('取り消したよ'); return true; }
   if (action === 'undo' || action === 'unmeasure' || action === 'unscrimmage') {
     hideUndo();
-    tell('取り消しました');
+    tell('取り消したよ');
     return true;
   }
   return false;
@@ -216,52 +226,168 @@ function recordButtons(v) {
   return watch + prac;
 }
 const isTeamVideo = v => v.category === "SUN's";
+
+/* ================= きろくシート: the one place where practice is recorded ================= */
+// Opened from きょう, れんしゅう and チャレンジ. The day is today unless "ちがう日にする" is used;
+// it goes back to today when the sheet (or the video player) closes. One record closes the sheet,
+// so the reward and the まちがえた button show on the page behind it.
+let sheetTab = 'video', sheetOn = false, sheetQuery = '', sheetOtherDay = false;
+const SHEET_TABS = [['video', '📺', '動画', '最近見たもの'], ['menu', '📝', 'メニュー', '練習メニュー'], ['free', '🏃', '動画なし', '種類を選ぶ'], ['game', '🏆', '試合の日', '練習試合'], ['measure', '📏', 'チャレンジ', '数をはかった']];
+function openSheet(to) {
+  if (busy || isMatchPlaying()) return;
+  if (to) sheetTab = to;
+  sheetQuery = '';
+  sheetOtherDay = date !== today();
+  modal('何を練習した？', '<div id="sheet" class="sheet"></div>');
+  $('dialog').classList.add('wide');
+  sheetOn = true;
+  drawSheet();
+}
+function sheetRow(v, kind) {
+  const w = recordedOn(v.id, 'watch'), p = recordedOn(v.id, 'practice');
+  const watch = kind === 'menu' ? '<span></span>' : `<button class="${w ? 'done' : 'watch'}" data-srec="watch" data-video="${v.id}" ${w ? 'disabled' : ''}>${w ? '✓ 見た' : '見た！ ＋1'}</button>`;
+  const prac = isTeamVideo(v) ? '<span></span>' : `<button class="${p ? 'done' : 'primary'}" data-srec="practice" data-video="${v.id}" ${p ? 'disabled' : ''}>${p ? '✓ 練習した' : '練習した！ ＋5'}</button>`;
+  return `<div class="qrow"><button class="qthumb" data-play="${v.id}" title="${kind === 'menu' ? 'やり方を見る' : '再生'}">${thumbHTML(v)}</button><div class="t"><b title="${esc(v.title)}">${esc(v.title)}</b><span class="tag">${esc(v.category)}</span></div>${watch}${prac}</div>`;
+}
+// the found videos / menus under the search box. Typing redraws only this part, so the search box itself
+// stays and Japanese input (ｓｙ→シュート) is not cut off in the middle.
+function sheetResults() {
+  const menu = sheetTab === 'menu', q = sheetQuery.toLowerCase();
+  const all = recentVideos(Infinity).filter(v => (v.kind === 'menu') === menu);
+  const list = q ? all.filter(v => `${v.title} ${v.memo} ${v.category}`.toLowerCase().includes(q)).slice(0, 12) : all.slice(0, menu ? 30 : 6);
+  return `<div class="sheetlist">${list.map(v => sheetRow(v, menu ? 'menu' : 'video')).join('') || `<p class="empty">${q ? '見つからなかったよ' : `まだ ${menu ? 'メニュー' : '動画'}がないよ`}</p>`}</div>
+      ${!q && !menu && all.length > list.length ? `<p class="muted small">ほかの動画は探すか、「練習」から開いてね（全部で${all.length}本）</p>` : ''}`;
+}
+function sheetBody() {
+  if (sheetTab === 'video' || sheetTab === 'menu') {
+    const menu = sheetTab === 'menu';
+    return `<input class="search" id="sheetSearch" placeholder="🔍 ${menu ? 'メニュー' : '動画'}を探す" value="${esc(sheetQuery)}" aria-label="探す">
+      <div id="sheetResults">${sheetResults()}</div>`;
+  }
+  if (sheetTab === 'free') {
+    const did = S.data.activities.some(a => a.date === date && a.type === 'practice' && !a.video && a.category === category);
+    return `<p class="muted">動画やメニューを見ないで練習したときは、種類を選んでね。</p>
+      <div class="chips">${cats.filter(c => c !== "SUN's").map(c => `<button class="chip ${c === category ? 'on' : ''}" data-scat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+      <button class="primary sheetgo" id="sheetFree">${esc(category)}を練習した！ ＋5</button>
+      ${did ? `<p class="muted small">${jpDate(date)}はもう${esc(category)}を記録しているよ（何回でも記録できるよ）</p>` : ''}`;
+  }
+  if (sheetTab === 'game') return scrimBox();
+  const C = S.catalog.measures, t = C[mtype], mb = S.catalog.measure_bonus;
+  return `<p class="muted">練習のなかで数をはかったら記録しよう。はじめての記録で SP＋${mb.first}、自己ベストを更新したら SP＋${mb.pb}！</p>
+    <div class="row"><select id="sheetMType" aria-label="種目">${Object.entries(C).map(([k, c]) => `<option value="${k}" ${k === mtype ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+      <input id="sheetMValue" type="number" inputmode="numeric" min="0" max="${t.max}" step="1" placeholder="0" aria-label="記録" class="mvalue"><b>${esc(t.unit)}</b>
+      <button class="primary" id="sheetMSave">記録する</button></div>
+    <p class="muted">📏 ${esc(t.hint)}（0〜${t.max}${esc(t.unit)}）</p>`;
+}
+const wireSheetRows = () => $('sheet').querySelectorAll('[data-srec]').forEach(b => b.onclick = () => sheetAct('record', { type: b.dataset.srec, video: b.dataset.video }));
+function drawSheet() {
+  const box = $('sheet');
+  if (!box) return;
+  const now = today();
+  box.innerHTML = `<div class="sheetday">${sheetOtherDay
+      ? `📅 <input type="date" id="sheetDate" max="${now}" value="${esc(date)}" aria-label="記録する日"> <span class="muted">${jpDate(date)}の記録</span>${date !== now ? '<button class="small" id="sheetToday">今日にもどす</button>' : ''}`
+      : `📅 <b>今日 ${jpDate(now)}</b> <button class="small" id="sheetOther">ちがう日にする</button>`}</div>
+    <div class="opts">${SHEET_TABS.map(([k, i, t, s]) => `<button class="opt ${k === sheetTab ? 'on' : ''}" data-stab="${k}"><i>${i}</i>${t}<small>${s}</small></button>`).join('')}</div>
+    <div class="sheetbody">${sheetBody()}</div>`;
+  box.querySelectorAll('[data-stab]').forEach(b => b.onclick = () => { sheetTab = b.dataset.stab; sheetQuery = ''; drawSheet(); });
+  if ($('sheetOther')) $('sheetOther').onclick = () => { sheetOtherDay = true; drawSheet(); $('sheetDate').focus(); };
+  if ($('sheetToday')) $('sheetToday').onclick = () => { date = today(); sheetOtherDay = false; drawSheet(); };
+  if ($('sheetDate')) $('sheetDate').onchange = e => { date = e.target.value && e.target.value <= now ? e.target.value : now; drawSheet(); };
+  if ($('sheetSearch')) $('sheetSearch').oninput = e => { sheetQuery = e.target.value; $('sheetResults').innerHTML = sheetResults(); wireSheetRows(); };
+  wireSheetRows();
+  box.querySelectorAll('[data-scat]').forEach(b => b.onclick = () => { category = b.dataset.scat; drawSheet(); });
+  if ($('sheetFree')) $('sheetFree').onclick = () => sheetAct('record', { type: 'practice', video: null, category });
+  if ($('scrimBtn')) $('scrimBtn').onclick = () => sheetAct('scrimmage', {});
+  if ($('sheetMType')) $('sheetMType').onchange = e => { mtype = e.target.value; drawSheet(); };
+  if ($('sheetMValue')) {
+    const save = () => { const v = $('sheetMValue').value.trim(); if (!/^\d+$/.test(v)) return tell('記録を数字で入れてね'); sheetAct('measure', { type: mtype, value: Number(v) }); };
+    $('sheetMSave').onclick = save;
+    $('sheetMValue').onkeydown = e => { if (e.key === 'Enter') save(); };
+    $('sheetMValue').focus();
+  }
+}
+// Close first (the day goes back to today), then record on the day that was chosen.
+function sheetAct(action, p) {
+  if (busy) return;
+  const day = date;
+  closeModal();
+  act(action, { ...p, date: day });
+}
 const watchCount = id => S.data.activities.filter(a => a.video === id && a.type === 'watch').length;
+// What was recorded today, newest first, in one short line (the sheet adds records; きろく undoes them).
+function todaySummary() {
+  const ds = today(), C = S.catalog.measures;
+  const items = [
+    ...S.data.activities.filter(a => a.date === ds).map(a => { const v = S.data.videos.find(x => x.id === a.video); return `${a.type === 'watch' ? '👀' : '🏀'} ${v ? v.title : a.category + '（動画なし）'}`; }),
+    ...(scrimOn(ds) ? ['🏆 試合'] : []),
+    ...S.data.measures.filter(r => r.date === ds).map(r => `📏 ${C[r.type].name} ${r.value}${C[r.type].unit}`),
+  ].reverse();
+  return items.length ? items[0] + (items.length > 1 ? ` ほか${items.length - 1}個` : '') : '';
+}
+// きょうのミッション: everything a day asks for, one row each. A new daily feature adds a row here, never a card.
+// Rows not done yet come first. [done (true / false / null = not a checkbox), icon, title, sub, button html]
+function missions() {
+  const C = S.catalog, ds = today(), rows = [];
+  const practiced = S.data.activities.some(a => a.date === ds && a.type === 'practice') || !!scrimOn(ds);
+  const sum = todaySummary();
+  rows.push([practiced, '🏀', '練習を1つ記録する', practiced ? sum : sum ? `${sum} ・ 練習したら記録しよう` : '練習したらすぐ記録しよう',
+    `<button class="${practiced ? '' : 'primary'}" data-sheet="video">${practiced ? 'もう1つ' : '記録'}</button>`]);
+  const p = pickOn(ds);
+  if (p) rows.push([p.done, '🎯', `おすすめ：${p.category}`, p.done ? `達成！ SP＋${C.pick_sp}` : `${S.growth.pick?.since == null ? 'まだ一度もやっていないよ' : `${S.growth.pick.since}日ぶり`} ・ やると SP＋${C.pick_sp}${S.xmas?.season ? ' ・ サンタ指令' : ''}`,
+    `<button data-pickopen="1">やり方</button>`]);
+  const z = S.quiz;
+  if (z && z.total) {
+    const n = z.answered.length, set = C.quiz.set, refills = Math.floor((z.limit - n) / set);
+    const label = !z.next ? 'おしまい' : n === 0 ? '解く' : n % set ? '続き' : `おかわり（あと${refills}）`;
+    rows.push([n >= set, '🧠', `ルールクイズ ${Math.min(n, set)}/${set}`, n ? `${z.right}問正解（SP＋${z.right * C.quiz.sp}）` : `正解で SP＋${C.quiz.sp}`,
+      `<button class="${n < set && z.next ? 'primary' : ''}" data-quiz="1" ${z.next ? '' : 'disabled'}>${label}</button>`]);
+  }
+  if (S.growth.challenge.remind) rows.push([false, '📏', '今日はチャレンジの日', `数をはかって記録すると SP＋${C.challenge_week_sp}`, '<button class="primary" data-gochallenge="1">はかる</button>']);
+  const ready = XM()?.windows.filter(w => w.state === 'ready').length;
+  if (ready) rows.push([false, '🎁', 'クリスマスのまどをあけよう', `あけられるまどが${ready}個あるよ`, '<button class="primary" data-event="1">あける</button>']);
+  if (XM()?.gift_ready && XM().santa_seen) rows.push([false, '🎅', 'サンタのプレゼントを選ぼう', '好きなレジェンドの装備が1つもらえるよ（12/31まで）', '<button class="primary" data-xgift="1">選ぶ</button>']);
+  for (const r of S.coach.requests.filter(r => r.status === 'open')) {
+    const t = C.chores[r.chore];
+    rows.push([null, '🙏', `パパにおねがい中：${t.name}`, r.until === ds ? '今日まで' : '明日まで', '<button data-gotab="manager">見る</button>']);
+  }
+  return rows.sort((a, b) => (a[0] === true) - (b[0] === true));
+}
 function home() {
   const d = S.data, k = d.active, s = S.stats[k], [say, hint] = bubbleText(k);
-  const worn = Object.values(d.buddies[k].equipment).filter(Boolean).length;
-  const quick = recentVideos(4);
-  $('content').innerHTML = `${newsBar()}
-  <div class="homegrid">
+  const list = missions(), checks = list.filter(r => r[0] !== null), done = checks.filter(r => r[0]).length;
+  $('content').innerHTML = `<div class="homegrid">
     <div class="hero ${k}">
       <div class="switcher">${kinds.map(([b, l]) => `<button class="${b === k ? 'on' : ''}" data-switch="${b}" title="${esc(name(b))}（${l}）" ${isMatchPlaying() ? 'disabled' : ''}><img src="${image(b)}" alt="${l}"></button>`).join('')}</div>
       <div class="bubble">${esc(say)}<span class="muted">${esc(hint)}</span></div>
       <div class="duo">${withHat(`<img class="big-img" src="${image(k)}" alt="${esc(name(k))}">`, k + s.look, 'hb-hero')}${coachMini()}</div>
-      <div class="nm">${esc(name(k))}<small>${label(k)} ・ ${s.stage === 1 ? '進化前' : s.stage - 1 + '回進化'}</small></div>
-      <div class="hstats"><div><b>${s.days}日</b>練習</div><div><b>${s.stage}回</b>技／試合</div><div><b>${worn}個</b>装備</div></div>
+      <div class="nm">${esc(name(k))}<small>${label(k)} ・ 練習 ${s.days}日</small></div>
     </div>
-    <section class="card today">
-      <h2>✏️ 今日の練習 <span class="date">記録する日 ${datebox()}</span></h2>
-      <p class="muted" style="margin:-6px 0 6px">最近の動画から、ボタン1つで記録できます</p>
-      ${quick.map(v => `<div class="qrow"><button class="qthumb" data-play="${v.id}" title="再生">${thumbHTML(v)}</button><div class="t"><b title="${esc(v.title)}">${esc(v.title)}</b><span class="tag">${esc(v.category)}</span> <span class="muted">練習 ${practiceDays(v.id)}日</span></div>${recordButtons(v)}</div>`).join('') || '<p class="empty">「練習」から動画を見てみよう！</p>'}
-      <div class="nomovie">
-        <b>🏃 動画なしで練習した</b>
-        <div class="chips">${cats.map(c => `<button class="chip ${c === category ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-        <button class="primary go" id="practiceNoVideo">${esc(category)}を練習した！ ＋5</button>
-      </div>
-      ${scrimBox()}
+    <section class="card missions">
+      <h2>✅ 今日のミッション <small>${done === checks.length ? '🎉 全部できた！' : `${done} / ${checks.length} できた`}</small></h2>
+      <div class="mlist">${list.map(([ok, i, t, sub, btn]) => `<div class="mrow ${ok ? 'ok' : ''}"><span class="mbox ${ok === null ? 'info' : ''}">${ok ? '✓' : ok === null ? i : ''}</span>
+        <div class="mt"><b>${ok === null ? '' : i + ' '}${esc(t)}</b><small>${esc(sub)}</small></div>${btn}</div>`).join('')}</div>
+      <button class="primary bigrec" data-sheet="video">🏀 練習を記録する</button>
     </section>
   </div>
-  ${challengeStrip()}${pickCard()}${quizCard()}
-  ${xmasHome()}
-  <div class="row3">
-    ${weekCard()}
-    <section class="card"><h2>🎯 次の目標</h2><div class="goal">${goalList(k)}</div></section>
-    <section class="card"><h2>📊 能力 <small>装備こみ</small></h2><div class="radar">${radar(s.values)}</div></section>
-  </div>`;
-  wiredate();
-  $('date').onchange = e => { date = e.target.value || today(); home(); };
-  $('practiceNoVideo').onclick = () => act('record', { type: 'practice', video: null, category, date });
-  $('scrimBtn').onclick = () => act('scrimmage', { date });
-  document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { category = b.dataset.cat; home(); });
+  <div class="homebands ${XM() ? '' : 'one'}">${weekBand()}${xmasBand()}</div>`;
   $('coachMini').onclick = () => goTab('manager');
+}
+// イベント: the season's own screen: its own menu item (only in season) and the band on ホーム.
+function eventScreen() {
+  if (!XM()) { tab = 'home'; return render(); }
+  $('content').innerHTML = `<div class="eventhead"><h1>🎄 クリスマス</h1><button data-gotab="home">ホームへ</button></div>${xmasHome()}`;
+}
+// The おすすめ練習 card, opened from its mission row (it lists the menus to do and records them).
+function pickModal() {
+  modal('今日のおすすめ練習', `<div class="pickmodal">${pickCard()}</div>`);
+  $('dialog').classList.add('wide');
 }
 // 練習試合: on a game day there is no time to practice, so one press gives SP (no XP). Once a day.
 const scrimOn = ds => (S.data.scrimmages || []).find(r => r.date === ds);
 function scrimBox() {
   const done = scrimOn(date), sp = S.catalog.scrimmage_sp;
-  return `<div class="scrim"><div><b>🏆 試合の日は こっち</b><small>練習する時間がなかった日も、試合をがんばったら SP＋${sp}${S.xmas?.season ? '。12月は クリスマスのまども あくよ' : ''}</small></div>
-    <button class="${done ? 'done' : 'primary'}" id="scrimBtn" ${done ? 'disabled' : ''}>${done ? '✓ 練習試合した' : `練習試合した！ ＋${sp}`}</button></div>`;
+  return `<div class="scrim"><div><b>🏆 練習試合の日</b><small>練習する時間がなかった日も、練習試合をがんばったら SP＋${sp}${S.xmas?.season ? '。12月はクリスマスのまどもあくよ' : ''}</small></div>
+    <button class="${done ? 'done' : 'primary'}" id="scrimBtn" ${done ? 'disabled' : ''}>${done ? '✓ 記録したよ' : `練習試合をがんばった！ ＋${sp}`}</button></div>`;
 }
 function scrimRow(r) {
   return `<div class="entry row between"><div><b>${jpDate(r.date)} · 🏆 練習試合</b><p class="muted">SP＋${S.catalog.scrimmage_sp}</p></div><button class="danger" data-unscrim="${r.id}">取り消す</button></div>`;
@@ -318,21 +444,20 @@ function practice() {
     return;
   }
   const counts = c => S.data.videos.filter(v => !v.hidden && v.category === c).length;
+  if (filter === '非表示') filter = 'すべて';   // the hidden list is in おうちの人 now
   $('content').innerHTML = practiceTabs() + `
   <div class="tools">
     <input class="search" id="search" placeholder="🔍 動画をさがす" value="${esc(query)}">
-    <span class="date muted">記録する日 ${datebox()}</span>
     <span class="sortbox muted">並び順
       <select id="sortKey">${Object.entries(SORTS).map(([k, s]) => `<option value="${k}" ${k === videoSort().key ? 'selected' : ''}>${s.label}</option>`).join('')}</select>
       <button id="sortDir" title="昇順・降順を切り替え">${sortDirLabel()}</button></span>
-    <button class="primary" id="add" style="margin-left:auto">＋ 動画・練習メニューを追加</button>
+    <button id="addVideoKid" style="margin-left:auto">＋ 動画・練習メニューを追加</button>
+    <button class="primary" data-sheet="video">🏀 練習を記録する</button>
   </div>
-  <div class="chips" style="margin:-6px 0 18px">${['すべて', ...cats].map(c => `<button class="chip ${c === filter ? 'on' : ''}" data-filter="${esc(c)}">${esc(c)}<em>${c === 'すべて' ? S.data.videos.filter(v => !v.hidden).length : counts(c)}</em></button>`).join('')}<button class="chip ${filter === '非表示' ? 'on' : ''}" data-filter="非表示">非表示</button></div>
+  <div class="chips" style="margin:-6px 0 18px">${['すべて', ...cats].map(c => `<button class="chip ${c === filter ? 'on' : ''}" data-filter="${esc(c)}">${esc(c)}<em>${c === 'すべて' ? S.data.videos.filter(v => !v.hidden).length : counts(c)}</em></button>`).join('')}</div>
   <div id="vlist"></div>`;
-  wiredate();
-  $('date').onchange = e => { date = e.target.value || today(); practice(); };
   $('search').oninput = e => { query = e.target.value; videoList(); };
-  $('add').onclick = () => edit();
+  $('addVideoKid').onclick = () => edit();   // children may add videos; editing / hiding stays in おうちの人
   $('sortKey').onchange = e => saveSort({ key: e.target.value, dir: SORTS[e.target.value].dir });
   $('sortDir').onclick = () => { const s = videoSort(); saveSort({ key: s.key, dir: s.dir === 'asc' ? 'desc' : 'asc' }); };
   document.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { filter = b.dataset.filter; practice(); });
@@ -349,7 +474,7 @@ function videoList() {
   $('vlist').innerHTML = `
   ${drills.length ? `<div class="sec">🏀 練習動画 <small>${drills.length}本 ・ ${how}</small></div><div class="vgrid">${drills.map(videoCard).join('')}</div>` : ''}
   ${team.length ? `<div class="sec">🌞 SUN'sの試合・練習 <small>${team.length}本 ・ ${how}</small></div><div class="plgrid">${shownTeam.map(({ v, m }) => teamCard(v, m)).join('')}</div>${shownTeam.length < team.length ? `<button class="more" id="more">もっと見る（あと${team.length - shownTeam.length}本）</button>` : ''}` : ''}
-  ${!drills.length && !team.length ? `<div class="card empty">${S.data.videos.length ? '見つかりませんでした' : '「＋ 動画・練習メニューを追加」から、好きなYouTube動画や練習メニューを追加しよう！'}</div>` : ''}`;
+  ${!drills.length && !team.length ? `<div class="card empty">${S.data.videos.length ? '見つかりませんでした' : '動画や練習メニューを追加しよう！'}</div>` : ''}`;
   if ($('more')) $('more').onclick = () => { showAllTeam = true; videoList(); };
 }
 // Sort order is saved per category tab in data/minibas.json (settings.video_sort), so it survives restarts and backups.
@@ -382,17 +507,18 @@ function sortVideos(list) {
 function adminButtons(v) {
   return `<div class="acts admin"><button data-edit="${v.id}">編集</button><button data-hide="${v.id}">${v.hidden ? '一覧に戻す' : '一覧から外す'}</button></div>`;
 }
+const openLabel = v => v.kind === 'playlist' ? '🎞️ YouTubeで見る ↗' : v.kind === 'menu' ? '📝 やり方を見る' : '▶ 見る';
 function videoCard(v) {
   const n = practiceDays(v.id), w = watchCount(v.id), badge = v.kind === 'menu' ? '練習メニュー' : v.kind === 'playlist' ? '再生リスト' : v.category;
   const cnt = [n ? `練習 ${n}日` : '', w ? `見た ${w}回` : ''].filter(Boolean).join(' ・ ');
   return `<div class="vcard"><button class="th" data-play="${v.id}" title="${v.kind === 'menu' ? 'メニューを見る' : v.kind === 'playlist' ? 'YouTubeでプレイリストを開く' : '再生'}">${v.kind === 'menu' || v.kind === 'playlist' ? `<span class="menuicon">${v.kind === 'menu' ? '📝' : '🎞️'}</span>` : `<img src="${ytThumb(v)}" alt="" loading="lazy" onerror="this.remove()"><span class="play">▶</span>`}<span class="badge tag">${esc(badge)}</span>${cnt ? `<span class="cnt">${cnt}</span>` : ''}</button>
-    <div class="bd"><b title="${esc(v.title)}">${esc(v.title)}</b><div class="acts">${recordButtons(v)}</div>${adminButtons(v)}</div></div>`;
+    <div class="bd"><b title="${esc(v.title)}">${esc(v.title)}</b><div class="acts"><button class="open" data-play="${v.id}">${openLabel(v)}</button></div></div></div>`;
 }
 function teamCard(v, m) {
   const w = watchCount(v.id);
   const head = `<div class="top"><span>${esc(m.date)} ${esc(m.opp ? m.what : '')}</span><span>${esc(m.sub)}${w ? ` ・ 見た${w}回` : ''}</span></div>`;
   const body = m.opp ? `<div class="sc"><span>SUN's</span><strong class="${m.us > m.them ? 'win' : ''}">${m.us} - ${m.them}</strong><span title="${esc(m.opp)}">${esc(m.opp)}</span></div>` : `<div class="ttl" title="${esc(v.title)}">${esc(m.rest || v.title)}</div>`;
-  return `<div class="tmcard">${head}${body}<div class="acts"><button class="open" data-play="${v.id}">${v.kind === 'playlist' ? 'プレイリストへ ↗' : v.kind === 'menu' ? '📝 メニュー' : '▶ 見る'}</button>${recordButtons(v)}</div>${adminButtons(v)}</div>`;
+  return `<div class="tmcard">${head}${body}<div class="acts"><button class="open" data-play="${v.id}">${openLabel(v)}</button></div></div>`;
 }
 function openPlayer(id) {
   const v = S.data.videos.find(x => x.id === id);
@@ -400,10 +526,11 @@ function openPlayer(id) {
   // Playlists open on YouTube itself (the embedded playlist player is hard to use).
   if (v.kind === 'playlist') { window.open(ytHref(v), '_blank', 'noopener,noreferrer'); return; }
   playerId = id;
+  sheetOn = false;   // the sheet's thumbnails open the player in the same dialog
   const media = v.kind === 'menu' ? '' : `<div class="vid"><iframe title="${esc(v.title)}" src="${ytEmbed(v)}" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`;
   modal(v.title, `<div class="player">${media}
     ${v.memo ? `<p class="memo">${esc(v.memo)}</p>` : ''}
-    <div class="row section"><span class="tag">${esc(v.category)}</span><span class="muted">記録する日 ${jpDate(date)} ／ 練習 ${practiceDays(v.id)}日</span><span style="flex:1"></span>
+    <div class="row section"><span class="tag">${esc(v.category)}</span><span class="muted">${date !== today() ? `<b>${jpDate(date)}の記録</b> ／ ` : ''}練習 ${practiceDays(v.id)}日</span><span style="flex:1"></span>
     <span class="acts" id="playerActs" style="min-width:300px"></span>
     ${v.kind === 'menu' ? '' : `<a href="${ytHref(v)}" target="_blank" rel="noopener noreferrer">YouTubeで開く ↗</a>`}</div></div>`);
   $('dialog').classList.add('wide');
@@ -418,42 +545,41 @@ function playerButtons() {
 function buddy() {
   const d = S.data, k = buddyView || d.active, s = S.stats[k], b = d.buddies[k], playing = isMatchPlaying();
   const owner = id => kinds.find(([x]) => Object.values(d.buddies[x].equipment).includes(id))?.[0];
-  $('content').innerHTML = `
-  <div class="bpick">${kinds.map(([x, l]) => `<button class="${x === k ? 'on' : ''}" data-view="${x}"><img class="${x}" src="${image(x)}" alt="">${esc(name(x))}<span class="tag ${d.active === x ? '' : 'gray'}">${d.active === x ? '育成中' : d.buddies[x].started ? 'おやすみ中' : 'まだ育てていない'}</span></button>`).join('')}</div>
-  <div class="bgrid">
-    <section class="card bprofile ${k}">
+  const pick = `<div class="bpick">${kinds.map(([x, l]) => `<button class="${x === k ? 'on' : ''}" data-view="${x}"><img class="${x}" src="${image(x)}" alt="">${esc(name(x))}<span class="tag ${d.active === x ? '' : 'gray'}">${d.active === x ? '育成中' : d.buddies[x].started ? 'おやすみ中' : 'まだ育てていない'}</span></button>`).join('')}</div>`;
+  const pages = {
+    look: () => `    <section class="card bprofile wide ${k}"><div class="bpl">
       ${withHat(`<img class="sprite" src="${image(k)}" alt="${esc(name(k))}">`, k + s.look, 'hb-sprite')}
       <div class="looks">${[1, 2, 3].map(n => n <= s.stage ? `<button class="${s.look === n ? 'on' : ''}" data-look="${n}" title="${n}段階目"><img src="assets/${k}${n}.png" alt="${n}段階目"></button>` : `<button class="lock" disabled>Lv.${n === 2 ? 5 : 10}<br>で解放</button>`).join('')}</div>
       ${b.look ? '<button class="chip" data-look="">いつも最新の姿にする</button>' : '<p class="muted" style="margin:2px 0">いつも最新の姿を表示中</p>'}
+      </div><div class="bpr">
       <div class="row section"><input class="name" id="buddyName" maxlength="16" placeholder="名前をつけてね" value="${esc(b.name)}" aria-label="名前"><button id="saveName">名前を保存</button></div>
       <div class="row between section"><b class="big">Lv.${s.level}</b><span>${label(k)} ・ 練習 ${s.days}日</span></div>
       <div class="xpbar"><div style="width:${s.xp % 20 * 5}%"></div></div>
       <p class="muted">次のレベルまで ${20 - s.xp % 20} ／ 技は1試合${s.stage}回</p>
       <button class="primary" id="switchBuddy" style="width:100%" ${d.active === k || playing ? 'disabled' : ''}>${d.active === k ? '育成中' : b.started ? 'この子の育成に戻る' : 'この子をLv.1から育てる'}</button>
-    </section>
-    <div style="display:grid;gap:20px;min-width:0">
-      <section class="card"><h2>👟 装備 <small>枠をタップして変更・自動保存</small></h2>
+    </div></section>`,
+    gear: () => `      <section class="card"><h2>👟 装備 <small>枠をタップして変更</small></h2>
         ${playing ? '<p class="danger">試合中は変更できません</p>' : ''}
         ${d.game.gear.some(i => S.catalog.gear[i.key].limited) ? `<p class="xset ${s.santa === 5 ? 'on' : ''}">🎅 サンタセット ${s.santa}/5 ${s.santa === 5 ? `― 全能力＋${S.catalog.xmas.set_bonus} はつどう中！` : `：5つぜんぶつけると 全能力＋${S.catalog.xmas.set_bonus}`}</p>` : ''}
         <div class="slots">${Object.entries(S.catalog.slots).map(([slot, l]) => { const cur = d.game.gear.find(i => i.id === b.equipment[slot]), t = cur && S.catalog.gear[cur.key];
           return `<button class="slot ${t ? 'filled' : ''}" data-slot="${slot}" ${playing ? 'disabled' : ''}><span class="slotlabel">${l}</span>${t ? `<img src="assets/${t.image}" alt=""><span>${esc(t.name)}</span><small>${esc(bonusText(t))}</small>` : '<span class="none">＋</span><small>なし</small>'}</button>`; }).join('')}</div>
       </section>
-      <section class="card"><h2>📊 能力 <small>装備こみ。緑の数字は装備の分</small></h2><div class="statwrap">${statgrid(s.values, s.bonus)}<div class="radar">${radar(s.values)}</div></div></section>
-      <section class="card"><h2>✨ 技 <small>カテゴリーを3日・7日・15日練習すると★が増える</small></h2>
+      ${inventoryCard(k)}
+      ${fuseCard()}`,
+    power: () => `<div class="grid two"><section class="card"><h2>📊 能力 <small>装備こみ。緑の数字は装備の分</small></h2><div class="statwrap">${statgrid(s.values, s.bonus)}<div class="radar">${radar(s.values)}</div></div></section>
+      <section class="card"><h2>🎯 次の目標</h2><div class="goal">${goalList(k)}</div></section></div>
+      <section class="card section"><h2>✨ 技 <small>同じ種類を3日・7日・15日練習すると★が増える</small></h2>
         <div class="skilllist">${Object.entries(S.catalog.skills).map(([key, t]) => { const r = s.skills[key], n = s.counts[t.category], step = SKILL_STEPS.find(x => x > n);
           return `<div class="skillbox ${r ? '' : 'locked'}"><span class="muted">${esc(t.category)} ${n}日</span><b>${esc(t.name)}</b><span class="stars">${r ? '★'.repeat(r) : ''}</span> <span class="muted">${step ? `あと${step - n}日で${r ? '★' + (r + 1) : '解放'}` : '最高ランク！'}</span></div>`; }).join('')}</div>
-      </section>
-    </div>
-  </div>
-  ${fuseCard()}
-  ${collectionCard()}`;
+      </section>`,
+  };
+  $('content').innerHTML = buddyTabs() + pick + pages[buddyPage]();
   document.querySelectorAll('[data-view]').forEach(x => x.onclick = () => { buddyView = x.dataset.view; buddy(); });
   document.querySelectorAll('[data-look]').forEach(x => x.onclick = () => act('look', { buddy: k, look: x.dataset.look ? Number(x.dataset.look) : null }));
   document.querySelectorAll('[data-slot]').forEach(x => x.onclick = () => pickGear(k, x.dataset.slot, owner));
-  $('saveName').onclick = () => act('rename', { buddy: k, name: $('buddyName').value });
-  $('switchBuddy').onclick = () => act('switch', { buddy: k });
-  wireCollection();
-  wireFuse();
+  if ($('saveName')) $('saveName').onclick = () => act('rename', { buddy: k, name: $('buddyName').value });
+  if ($('switchBuddy')) $('switchBuddy').onclick = () => act('switch', { buddy: k });
+  if (buddyPage === 'gear') { wireInventory(k); wireFuse(); }
 }
 // 合成: fuse_count pieces of the same equipment -> one piece of the next tier. One worn piece may be used (the server
 // then puts the new piece on that buddy). The Santa set and the top tier cannot be fused.
@@ -486,7 +612,7 @@ function fuseCard() {
         <span class="fusecount"><b>${x.all}</b> / ${n}こ</span>
         ${x.ok ? `<button class="primary" data-fuse="${x.key}" ${playing ? 'disabled' : ''}>合成する！</button>` : ''}
         ${note}</div>`; }).join('')}</div>
-    <p class="muted">ダブった装備は、SPに交換するか、${n}こ あつめて合成できるよ。サンタセットと ${'★'.repeat(S.catalog.gear_tiers.length)} の装備は合成できません。</p></section>`;
+    <p class="muted">ダブった装備は、SPに交換するか、${n}個集めて合成できるよ。サンタセットと ${'★'.repeat(S.catalog.gear_tiers.length)} の装備は合成できないよ。</p></section>`;
 }
 function wireFuse() {
   document.querySelectorAll('[data-fuse]').forEach(b => b.onclick = () => {
@@ -534,36 +660,57 @@ function duplicateGear() {
   }
   return { extras, sp: extras.reduce((n, i) => n + S.catalog.gear[i.key].tier, 0), owner };
 }
-function collectionCard() {
-  const d = S.data, { extras, sp, owner } = duplicateGear(), playing = isMatchPlaying();
-  const tools = Object.entries(S.catalog.tools);
-  return `<section class="card section"><div class="row between"><h2>🎒 持ち物 <small>装備${d.game.gear.length}個</small></h2>
-    <button id="exchangeDup" ${playing || !extras.length ? 'disabled' : ''}>${extras.length ? `${'★'.repeat(S.catalog.gear_tiers.length)}のダブり${extras.length}個をSPに交換（＋${sp}）` : `${'★'.repeat(S.catalog.gear_tiers.length)}のダブりはありません`}</button></div>
-    <p class="muted">装備は★1つにつきSP1に交換できます。装備中のものは交換できません。${'★'.repeat(S.catalog.gear_tiers.length - 1)}までの装備は合成の材料になるので、まとめて交換では のこします（1こずつなら交換できます）。</p>
-    <div class="collection">${tools.map(([k, t]) => `<div class="item"><img class="itemimg" src="assets/${t.image}" alt=""><div><b>${esc(t.name)} ×${d.game.tools[k]}</b><p class="small">${esc(t.description)}</p><span class="tag gray">試合で使う道具</span></div></div>`).join('')}
-    ${d.game.gear.map(i => { const t = S.catalog.gear[i.key], o = owner(i.id);
-      return `<div class="item"><img class="itemimg" src="assets/${t.image}" alt=""><div><b>${esc(t.name)}</b> <span class="rarity">${'★'.repeat(t.tier)}</span><p class="small">${esc(bonusText(t))}</p>${o ? `<span class="tag">${esc(name(o))}が装備中</span>` : t.limited ? '<span class="tag xlimited">🎄 クリスマス限定</span>' : `<button data-exchange="${i.id}" ${playing ? 'disabled' : ''} style="min-height:34px;padding:3px 10px;font-size:13px">SP＋${t.tier}に交換</button>`}</div></div>`; }).join('')}</div>
-    ${d.game.gear.length ? '' : '<p class="empty">ガチャで装備を手に入れよう！</p>'}</section>`;
+// 持ち物: one tile per kind of item. Pressing a tile shows what it does, who wears it, and lets the child put it on the
+// buddy being looked at or exchange a free piece for SP (the 20-odd exchange buttons used to sit on every piece).
+function inventoryCard(k) {
+  const d = S.data, { extras, sp, owner } = duplicateGear(), playing = isMatchPlaying(), G = S.catalog.gear, top = S.catalog.gear_tiers.length;
+  const kindsOf = [...new Set(d.game.gear.map(i => i.key))].sort((a, b) => G[b].tier - G[a].tier || G[a].slot.localeCompare(G[b].slot));
+  const tiles = kindsOf.map(key => { const t = G[key], same = d.game.gear.filter(i => i.key === key), worn = same.map(i => owner(i.id)).filter(Boolean);
+    return `<button class="itile ${worn.length ? 'worn' : ''}" data-item="${key}" title="${esc(t.name)}"><img src="assets/${t.image}" alt="${esc(t.name)}"><span class="rarity">${'★'.repeat(t.tier)}</span>${same.length > 1 ? `<em>×${same.length}</em>` : ''}${worn.length ? `<small>${worn.map(o => esc(name(o))).join('・')}</small>` : ''}</button>`; }).join('');
+  const tools = Object.entries(S.catalog.tools).map(([key, t]) => `<button class="itile tool" data-tool-info="${key}" title="${esc(t.name)}"><img src="assets/${t.image}" alt="${esc(t.name)}"><span class="rarity">道具</span><em>×${d.game.tools[key]}</em></button>`).join('');
+  return `<section class="card section"><div class="row between"><h2>🎒 持ち物 <small>装備${d.game.gear.length}個 ・ アイテムを押すとくわしく見られるよ</small></h2>
+    <button id="exchangeDup" ${playing || !extras.length ? 'disabled' : ''}>${extras.length ? `${'★'.repeat(top)}のダブり${extras.length}個をSPに交換（＋${sp}）` : `${'★'.repeat(top)}のダブりはありません`}</button></div>
+    <div class="inv">${tiles}${tools}</div>
+    ${d.game.gear.length ? '' : '<p class="empty">ガチャで装備を手に入れよう！</p>'}
+    <p class="muted small">装備は★1つにつきSP1に交換できるよ（装備中のものは交換できない）。${'★'.repeat(top - 1)}までは合成の材料になるので、まとめて交換では残すよ。</p></section>`;
 }
-function wireCollection() {
+function itemModal(key, k) {
+  const d = S.data, t = S.catalog.gear[key], { owner } = duplicateGear(), playing = isMatchPlaying();
+  const same = d.game.gear.filter(i => i.key === key), mine = same.find(i => owner(i.id) === k), free = same.filter(i => !owner(i.id));
+  const n = S.catalog.fuse_count, fusable = !t.limited && t.tier < S.catalog.gear_tiers.length;
+  modal(t.name, `<div class="itemdetail"><img src="assets/${t.image}" alt=""><div>
+      <p class="rarity big">${'★'.repeat(t.tier)}</p><p><b>${esc(S.catalog.slots[t.slot])}</b> ／ ${esc(bonusText(t))}</p>
+      <p class="muted">持っている数 <b>${same.length}</b>個${fusable ? ` ／ ${n}個で合成できるよ` : ''}${t.limited ? ' ／ 🎄 クリスマス限定' : ''}</p>
+      ${same.map(i => owner(i.id)).filter(Boolean).map(o => `<span class="tag">${esc(name(o))}が装備中</span>`).join(' ')}</div></div>
+    <div class="row section">
+      ${mine ? `<span class="tag">✓ ${esc(name(k))}が装備中</span>` : `<button class="primary" id="itemWear" ${playing || !free.length ? 'disabled' : ''}>${esc(name(k))}につける</button>`}
+      ${!t.limited && free.length ? `<button id="itemSell" ${playing ? 'disabled' : ''}>1個をSP＋${t.tier}に交換</button>` : ''}
+    </div>${!free.length && !mine ? '<p class="muted small">全部ほかの子が装備中だよ</p>' : ''}`);
+  if ($('itemWear')) $('itemWear').onclick = async () => { if (await act('equip', { buddy: k, slot: t.slot, id: free[0].id })) closeModal(); };
+  if ($('itemSell')) $('itemSell').onclick = async () => { if (await exchangeOne(free[0].id)) closeModal(); };
+}
+function exchangeOne(id) {
+  const key = S.data.game.gear.find(i => i.id === id).key, t = S.catalog.gear[key];
+  // warn when this kind is close to fusing (3 or more of the 5 collected)
+  const n = S.catalog.fuse_count, have = S.data.game.gear.filter(i => i.key === key).length;
+  const near = t.tier < S.catalog.gear_tiers.length && have >= n - 2
+    ? (have >= n ? `${t.name}は いま${have}個。合成できるよ！\n` : `${t.name}は あと${n - have}個で合成できるよ。\n`) : '';
+  return confirm(`${near}${t.name}をSP${t.tier}に交換しますか？ 元には戻せません。`) ? act('exchange', { ids: [id] }) : false;
+}
+function wireInventory(k) {
   const { extras, sp } = duplicateGear();
   $('exchangeDup').onclick = () => { if (confirm(`${'★'.repeat(S.catalog.gear_tiers.length)}のダブり${extras.length}個をSP${sp}に交換しますか？ 元には戻せません。`)) act('exchange', { ids: extras.map(i => i.id) }); };
-  document.querySelectorAll('[data-exchange]').forEach(b => b.onclick = () => {
-    const key = S.data.game.gear.find(i => i.id === b.dataset.exchange).key, t = S.catalog.gear[key];
-    // warn when this kind is close to fusing (3 or more of the 5 collected)
-    const n = S.catalog.fuse_count, have = S.data.game.gear.filter(i => i.key === key).length;
-    const near = t.tier < S.catalog.gear_tiers.length && have >= n - 2
-      ? (have >= n ? `${t.name}は いま${have}こ。合成できるよ！\n` : `${t.name}は あと${n - have}こで合成できるよ。\n`) : '';
-    if (confirm(`${near}${t.name}をSP${t.tier}に交換しますか？ 元には戻せません。`)) act('exchange', { ids: [b.dataset.exchange] });
-  });
+  document.querySelectorAll('[data-item]').forEach(b => b.onclick = () => itemModal(b.dataset.item, k));
+  document.querySelectorAll('[data-tool-info]').forEach(b => b.onclick = () => { const t = S.catalog.tools[b.dataset.toolInfo];
+    modal(t.name, `<div class="itemdetail"><img src="assets/${t.image}" alt=""><div><p><b>試合で使う道具</b> ／ ${S.data.game.tools[b.dataset.toolInfo]}個</p><p>${esc(t.description)}</p></div></div>`); });
 }
 
 /* ================= Play ================= */
-function play() { return playTab === 'run' ? drMenu() : playTab === 'shoot' ? runMenu() : playTab === 'battle' ? btMenu() : matchscreen(); }
+function play() { if (playTab === 'quiz') { $('content').innerHTML = playTabs() + quizCard(); return; } if (playTab === 'duel' && S.duel) return duelMenu(); return playTab === 'run' ? drMenu() : playTab === 'shoot' ? runMenu() : playTab === 'battle' ? btMenu() : matchscreen(); }
 function gacha() {
   const g = S.data.game, e = S.economy, cost = S.catalog.gacha_cost, multi = S.catalog.multi_count;
   const picks = [['random', 'おまかせ（装備・道具すべて）'], ...Object.entries(S.catalog.slots), ['tool', '道具']];
-  $('content').innerHTML = `
+  $('content').innerHTML = `${buddyTabs()}
   <div class="grid two">
     <section class="gachabox">
       <span class="capsule">🎁</span><h2 style="justify-content:center">わくわくアイテムガチャ</h2>
@@ -592,28 +739,96 @@ function gacha() {
   if ($('legacyHistory')) $('legacyHistory').onclick = () => modal('旧すごろくの履歴', g.legacy_board_log.map(l => `<p>${esc(l.date)} ／ ${esc(l.reward)}</p>`).join(''));
 }
 
+/* ================= まとめて追加: paste "title line + URL line" pairs (e.g. a LINE message with match videos) ================= */
+// a YouTube URL → ['playlist' | 'video', id], or null. Only for the preview; the server checks the URL again.
+function ytKind(url) {
+  try {
+    const u = new URL(url), list = u.searchParams.get('list'), host = u.hostname.replace(/^www\.|^m\./, '');
+    if (!/(^|\.)youtube\.com$|^youtu\.be$/.test(host)) return null;
+    if (u.pathname.startsWith('/playlist')) return list ? ['playlist', list] : null;
+    const v = u.searchParams.get('v') || (host === 'youtu.be' ? u.pathname.slice(1) : (u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]{11})/) || [])[1]);
+    if (v && /^[\w-]{11}$/.test(v)) return ['video', v];
+    return list ? ['playlist', list] : null;
+  } catch (e) { return null; }
+}
+// Each URL takes the text in front of it on the same line, or else the nearest line above it that is not a URL.
+function parseBulk(text) {
+  const out = []; let title = '';
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    const m = line.match(/https?:\/\/\S+/);
+    if (!m) { title = line; continue; }
+    const before = line.slice(0, m.index).trim();
+    const t = (before || title).replace(/^[▶️►▶・\-*•\s]+/u, '').replace(/[\s　]+/g, ' ').trim();
+    out.push({ title: t.slice(0, 120), url: m[0] }); title = '';
+  }
+  return out;
+}
+function bulkAdd() {
+  modal('📋 まとめて追加', `<p class="muted">LINEなどの「題名の行」と「YouTubeのURLの行」をそのまま貼りつけてね。URLの前の行（または同じ行のURLの前）が題名になるよ。</p>
+    <textarea id="bulkText" rows="8" placeholder="▶️2026.11.22 練習試合① SUN's vs 日の出 44-28&#10;https://youtube.com/playlist?list=…" style="width:100%"></textarea>
+    <div id="bulkPreview"></div>`);
+  const draw = () => {
+    const items = parseBulk($('bulkText').value);
+    const known = new Set(S.data.videos.map(v => (v.kind || 'video') + ':' + v.youtube));
+    const rows = items.map((it, i) => { const k = ytKind(it.url), dup = k && known.has(k[0] + ':' + k[1]);
+      it.can = !!k && !dup;
+      return `<div class="bulkrow ${it.can ? '' : 'off'}"><span class="tag ${k ? '' : 'gray'}">${!k ? 'URLエラー' : dup ? '登録済み' : k[0] === 'playlist' ? '再生リスト' : '動画'}</span>
+        <input data-bulkt="${i}" value="${esc(it.title)}" maxlength="120" placeholder="題名" aria-label="題名" ${k && !dup ? '' : 'disabled'}></div>`; }).join('');
+    const ready = () => items.filter(it => it.can && it.title.trim()), n = ready().length;
+    const cat = $('bulkCat')?.value || (items.some(it => /SUN.?s/i.test(it.title)) ? "SUN's" : S.data.settings.video_category || 'ドリブル');
+    $('bulkPreview').innerHTML = items.length ? `<div class="bulklist">${rows}</div>
+      <div class="row section"><label>カテゴリー <select id="bulkCat">${cats.map(c => `<option ${c === cat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      <button class="primary" id="bulkGo" ${n ? '' : 'disabled'} style="margin-left:auto">${n}本を追加</button></div>` : '';
+    document.querySelectorAll('[data-bulkt]').forEach(inp => inp.oninput = () => { items[inp.dataset.bulkt].title = inp.value; const k = ready().length; $('bulkGo').textContent = `${k}本を追加`; $('bulkGo').disabled = !k; });
+    if ($('bulkGo')) $('bulkGo').onclick = async () => {
+      if (await act('videos', { items: ready().map(({ title, url }) => ({ title, url })), category: $('bulkCat').value })) closeModal();
+    };
+  };
+  $('bulkText').oninput = draw;
+  $('bulkText').focus();
+}
+
 /* ================= Record ================= */
 function record() {
   const d = S.data;
+  if (recordTab === 'activities') recordTab = 'calendar';
   if (recordTab === 'xmas' && !S.xmas?.years?.length) recordTab = 'calendar';
   if (recordTab === 'xmas') { $('content').innerHTML = recordTabs() + xmasArchive(); return; }
-  if (recordTab === 'growth') { $('content').innerHTML = recordTabs() + growthArchive(); return; }
+  if (recordTab === 'growth') { $('content').innerHTML = recordTabs() + weekCard() + '<div class="section"></div>' + growthArchive(); return; }
+  if (recordTab === 'best') { $('content').innerHTML = recordTabs() + bestCard(); return; }
   if (recordTab === 'calendar') {
-    $('content').innerHTML = recordTabs() + calendarCard().replace('class="card section"', 'class="card"');
+    $('content').innerHTML = recordTabs() + calendarCard().replace('class="card section"', 'class="card"')
+      + `<div class="row section"><button id="allRecords">📝 全部の記録を見る（取り消しもここ）</button><span class="muted small">日にちを押すと、その日の記録が出るよ</span></div>`;
     wireCalendar();
+    $('allRecords').onclick = allRecordsModal;
     return;
   }
-  if (recordTab === 'activities') {
-    // practice / watch records and 練習試合 in one list, newest day first (a day's 練習試合 above its practices)
-    const list = [...d.activities.map(a => [a.date, 0, activityRow(a)]), ...(d.scrimmages || []).map(r => [r.date, 1, scrimRow(r)])].sort((a, b) => b[0].localeCompare(a[0]) || b[1] - a[1]);
-    $('content').innerHTML = recordTabs() + `<section class="card"><h2>📝 練習・視聴・練習試合の記録 <small>${list.length}件</small></h2>
-      <p class="muted">取り消すと経験値・SP・能力・技を計算し直します。使用済みSPを超えた分は、次に獲得するSPから精算します。</p>
-      <div class="history" style="max-height:none">${list.map(x => x[2]).join('') || '<p class="empty">最初の一歩を記録しよう！</p>'}</div></section>`;
-  } else {
-    $('content').innerHTML = recordTabs() + `<section class="card"><h2>🏆 試合の記録 <small>${d.matches.length}試合 ／ ${d.matches.filter(m => m.score[0] > m.score[1]).length}勝</small></h2>
-      <div class="history" style="max-height:none">${d.matches.map(m => `<details class="entry"><summary>${m.date} 対 ${esc(m.enemy)} <b>${m.score.join('－')}</b> ${m.score[0] > m.score[1] ? '<span class="tag">勝ち</span>' : ''}</summary>${m.logs.map(l => `<p class="small">${esc(l)}</p>`).join('')}</details>`).join('') || '<p class="empty">初めての試合に挑戦しよう！</p>'}</div></section>`;
-  }
+  // しあい: the real 練習試合 days and the game's matches, side by side
+  const sc = [...(d.scrimmages || [])].sort((a, b) => b.date.localeCompare(a.date));
+  $('content').innerHTML = recordTabs() + `<div class="grid two">
+    <section class="card"><h2>🏆 練習試合 <small>${sc.length}回</small></h2>
+      <div class="history" style="max-height:none">${sc.map(scrimRow).join('') || '<p class="empty">練習試合の日は、記録シートの「試合の日」からつけよう</p>'}</div></section>
+    <section class="card"><h2>🎮 ゲームの試合 <small>${d.matches.length}試合 ／ ${d.matches.filter(m => m.score[0] > m.score[1]).length}勝</small></h2>
+      <div class="history" style="max-height:none">${d.matches.map(m => `<details class="entry"><summary>${m.date} 対 ${esc(m.enemy)} <b>${m.score.join('－')}</b> ${m.score[0] > m.score[1] ? '<span class="tag">勝ち</span>' : ''}</summary>${m.logs.map(l => `<p class="small">${esc(l)}</p>`).join('')}</details>`).join('') || '<p class="empty">「ゲーム」で初めての試合に挑戦しよう！</p>'}</div></section></div>`;
   wireUndo();
+}
+// every practice / watch record and 練習試合, newest day first (a day's 練習試合 above its practices)
+function allRecordsModal() {
+  const d = S.data, list = [...d.activities.map(a => [a.date, 0, activityRow(a)]), ...(d.scrimmages || []).map(r => [r.date, 1, scrimRow(r)])].sort((a, b) => b[0].localeCompare(a[0]) || b[1] - a[1]);
+  modal(`📝 全部の記録（${list.length}件）`, `<p class="muted small">取り消すと経験値・SP・能力・技を計算し直すよ。使ったSPより減った分は、次にもらうSPから引くよ。</p>
+    <div class="history" style="max-height:60vh">${list.map(x => x[2]).join('') || '<p class="empty">最初の一歩を記録しよう！</p>'}</div>`);
+  wireUndo();
+}
+// ベスト: each challenge's personal best, when it was made and how far it has grown since the first day
+function bestCard() {
+  const C = S.catalog.measures;
+  const rows = Object.entries(C).map(([k, c]) => { const rs = S.data.measures.filter(r => r.type === k);
+    if (!rs.length) return `<div class="bestrow none"><b>${esc(c.name)}</b><span class="muted">まだ記録がないよ</span><span></span><button data-bestgo="${k}">はかる</button></div>`;
+    const best = Math.max(...rs.map(r => r.value)), day = rs.filter(r => r.value === best).map(r => r.date).sort()[0], days = dailyBest(k), grow = days.length > 1 ? best - days[0].value : 0;
+    return `<div class="bestrow"><b>${esc(c.name)}</b><span class="bestv">👑 ${best}<small>${esc(c.unit)}</small></span><span class="muted small">${jpDate(day)} ／ ${rs.length}回はかった${grow > 0 ? ` ／ 最初より <b class="up">＋${grow}</b>` : ''}</span><button data-bestgo="${k}">はかる</button></div>`; }).join('');
+  setTimeout(() => document.querySelectorAll('[data-bestgo]').forEach(b => b.onclick = () => { mtype = b.dataset.bestgo; openSheet('measure'); }));
+  return `<section class="card"><div class="row between"><h2>👑 チャレンジの自己ベスト</h2><button data-gotab="practice" data-psub="challenge">📈 グラフを見る</button></div><div class="bestlist">${rows}</div></section>`;
 }
 function activityRow(a) {
   const v = S.data.videos.find(x => x.id === a.video);
@@ -640,9 +855,8 @@ function battleQuota() {
   return `<p class="quota ${b.left ? '' : 'empty'}">⚔️ 今日の対戦 <b>あと${b.left}回</b> <span class="muted">（1日${b.limit}回まで。始めた時点で1回。監督がスーパーコーチなら5回）</span></p>`;
 }
 function manager() {
-  const c = S.coach, M = S.manager, C = S.catalog, st = C.coach_stages, q = C.coach_quota;
+  const c = S.coach, C = S.catalog, st = C.coach_stages, q = C.coach_quota;
   const from = st[c.stage - 1].need, pct = c.next == null ? 100 : (c.total - from) / (c.next - from) * 100;
-  const chores = [...S.data.coach.chores].reverse().slice(0, 40);
   const open = c.requests.filter(r => r.status === 'open'), asked = new Set(open.map(r => r.chore));
   const askLeft = C.requests_per_day - c.requests_today;
   const reqRows = [...c.requests].reverse().slice(0, 8).map(r => { const t = C.chores[r.chore];
@@ -654,23 +868,6 @@ function manager() {
     const n = i + 1, state = n === 1 || n <= c.power ? 'on' : n <= c.stage ? 'sleep' : 'lock';
     return `<li class="${state}"><span>${state === 'on' ? '✅' : state === 'sleep' ? '💤' : '🔒'}</span><div><b>${esc(s.name)}</b> <small class="muted">運動量${s.need}〜</small><br><small>${esc(s.effect)}${state === 'sleep' ? '（リバウンド中はお休み）' : ''}</small></div></li>`;
   }).join('');
-  // The chore grid is always visible; only Mama (unlocked) can press it.
-  const choreGrid = `<div class="chores ${M.open ? '' : 'locked'}">${Object.entries(C.chores).map(([k, t]) => `<button class="chorebtn ${asked.has(k) ? 'asked' : ''}" data-chore="${k}" ${M.open ? '' : 'disabled title="ママがパスワードでひらくと記録できます"'}>${asked.has(k) ? '<span class="askedtag">🙏 おねがい中</span>' : ''}<i>${t.icon}</i><b>${esc(t.name)}</b><small>GP＋${t.gp} ／ 運動量＋1</small></button>`).join('')}</div>`;
-  let mama;
-  if (!M.has_password) mama = `<form id="pwSetup" class="pwform"><p>はじめに、<b>ママ</b>がパスワードを決めてください（4〜32文字）。家事の記録はこのパスワードを知っている人だけがつけられます。</p>
-      <input type="password" id="pw1" autocomplete="new-password" maxlength="32" placeholder="パスワード" aria-label="パスワード">
-      <input type="password" id="pw2" autocomplete="new-password" maxlength="32" placeholder="もう一度" aria-label="もう一度">
-      <button class="primary">パスワードを設定</button></form>${choreGrid}`;
-  else if (!M.open) mama = `<form id="pwUnlock" class="pwform"><p>🔒 家事の記録は<b>ママだけ</b>がつけられます。</p>
-      <input type="password" id="pw" autocomplete="current-password" maxlength="64" placeholder="パスワード" aria-label="パスワード">
-      <button class="primary">ひらく</button></form>${choreGrid}`;
-  else mama = `<div class="row between"><span class="muted">🔓 ひらいています（操作しないと5分でロック）</span><span class="row"><span class="date muted">記録する日 ${datebox()}</span><button id="pwLock">ロックする</button></span></div>
-      ${choreGrid}
-      <p class="muted">同じ家事を1日に何回でも記録できます（GPは毎回）。運動量は1日${C.coach_cap}まで。</p>
-      <div class="trialbox"><div><b>🎮 ミニゲームのためし遊び</b><br><small class="muted">GP・道具を使わず、スコアもステージの解放も記録しません。全ステージをためせます。</small></div>
-        <select id="trialGame" aria-label="ゲーム"><option value="shoot">🏀 シュートラッシュ</option><option value="run">🏃 ドリブルラン</option><option value="battle">🐾 あいぼうバトル</option></select><select id="trialStage" aria-label="ステージ">${Array.from({ length: C.run_stages }, (_, i) => `<option value="${i + 1}">ステージ${i + 1}</option>`).join('')}${XM() ? `<option value="${C.xmas.battle_stage}">🎄 クリスマス（あいぼうバトル）</option>` : ''}</select><button class="primary" id="trialGo">ためす</button></div>
-      ${xmasLetterBox()}
-      <details><summary>パスワードを変える</summary><form id="pwChange" class="pwform"><input type="password" id="pwOld" maxlength="64" placeholder="いまのパスワード" aria-label="いまのパスワード"><input type="password" id="pwNew" maxlength="32" placeholder="新しいパスワード（4〜32文字）" aria-label="新しいパスワード"><button>変更する</button></form></details>`;
   $('content').innerHTML = `
   <div class="grid two">
     <section class="card coachcard ${c.rebound ? 'warn' : ''}">
@@ -699,25 +896,9 @@ function manager() {
       <div class="badges">${badges}</div>
       <p class="muted">バッジは一度とったら消えません。とったときにGPももらえます。</p>
     </section>
-  </div>
-  <section class="card section"><h2>📋 パパの家事を記録する <small>ママ専用</small></h2>${mama}</section>
-  <section class="card section"><h2>🧾 家事の記録 <small>最近の${chores.length}件</small></h2>
-    <div class="history" style="max-height:none">${chores.map(r => { const t = C.chores[r.chore]; return `<div class="entry row between"><div><b>${jpDate(r.date)} · ${t.icon} ${esc(t.name)}</b> <span class="muted">GP＋${t.gp}</span></div>${M.open ? `<button class="danger" data-chundo="${r.id}">取り消す</button>` : ''}</div>`; }).join('') || '<p class="empty">まだ記録がありません</p>'}</div></section>`;
-  if ($('pwSetup')) $('pwSetup').onsubmit = e => { e.preventDefault(); if ($('pw1').value !== $('pw2').value) return tell('2つのパスワードがちがいます'); act('manager_setup', { password: $('pw1').value }); };
-  if ($('pwUnlock')) { $('pwUnlock').onsubmit = e => { e.preventDefault(); act('manager_unlock', { password: $('pw').value }); }; $('pw').focus(); }
-  if ($('pwChange')) $('pwChange').onsubmit = e => { e.preventDefault(); act('manager_password', { old: $('pwOld').value, new: $('pwNew').value }); };
-  if ($('pwLock')) $('pwLock').onclick = () => act('manager_lock');
-  if ($('xLetterSave')) $('xLetterSave').onclick = () => act('xmas_letter', { text: $('xLetter').value });
-  if ($('trialGo')) $('trialGo').onclick = () => ({ run: drBegin, shoot: runBegin, battle: btBegin })[$('trialGame').value](true, Number($('trialStage').value));
-  wiredate();
-  if ($('date')) $('date').onchange = e => { date = e.target.value || today(); };
-  document.querySelectorAll('[data-chore]').forEach(b => b.onclick = () => act('chore', { chore: b.dataset.chore, date }));
+  </div>`;
   document.querySelectorAll('[data-ask]').forEach(b => b.onclick = () => act('request', { chore: b.dataset.ask }));
   document.querySelectorAll('[data-reqcancel]').forEach(b => b.onclick = () => { if (confirm('このおねがいを取り消しますか？')) act('request_cancel', { id: b.dataset.reqcancel }); });
-  document.querySelectorAll('[data-chundo]').forEach(b => b.onclick = () => { if (confirm('この家事の記録を取り消しますか？')) act('chore_undo', { id: b.dataset.chundo }); });
-  // The server closes the lock after 5 minutes; redraw then so the screen does not look open.
-  clearTimeout(managerTimer);
-  if (M.open) managerTimer = setTimeout(async () => { try { S = await req('/api/state'); if (tab === 'manager') render(); } catch (e) { } }, (M.seconds + 1) * 1000);
 }
 function badgeFx(b) {
   if (!reduceMotion.matches) confetti();
@@ -758,7 +939,7 @@ function settings() {
     </section>
     <section class="card"><h2>📊 SPの内訳</h2>
       <p>今のSP <b class="big" style="font-size:22px">${e.available}</b></p>
-      <p class="muted">練習・視聴でもらったSP ${e.earned} ／ チャレンジのボーナス ${e.measure_bonus}${e.scrimmage_bonus ? ` ／ 練習試合 ${e.scrimmage_bonus}` : ''}${e.pick_bonus ? ` ／ おすすめ練習 ${e.pick_bonus}` : ''}${e.week_bonus + e.badge_bonus ? ` ／ 週の目標とバッジ ${e.week_bonus + e.badge_bonus}` : ''}${e.challenge_week_bonus ? ` ／ チャレンジの日 ${e.challenge_week_bonus}` : ''}${e.quiz_bonus ? ` ／ ルールクイズ ${e.quiz_bonus}` : ''}${e.xmas_bonus ? ` ／ クリスマス ${e.xmas_bonus}` : ''} ／ 装備の交換 ${e.exchanged} ／ ガチャで使ったSP ${e.spent}${e.debt ? ` ／ 精算待ち ${e.debt}` : ''}</p>
+      <p class="muted">練習・視聴でもらったSP ${e.earned} ／ チャレンジのボーナス ${e.measure_bonus}${e.scrimmage_bonus ? ` ／ 練習試合 ${e.scrimmage_bonus}` : ''}${e.pick_bonus ? ` ／ おすすめ練習 ${e.pick_bonus}` : ''}${e.week_bonus + e.badge_bonus ? ` ／ 週の目標とバッジ ${e.week_bonus + e.badge_bonus}` : ''}${e.challenge_week_bonus ? ` ／ チャレンジの日 ${e.challenge_week_bonus}` : ''}${e.quiz_bonus ? ` ／ ルールクイズ ${e.quiz_bonus}` : ''}${e.duel_bonus ? ` ／ 1on1 ${e.duel_bonus}` : ''}${e.xmas_bonus ? ` ／ クリスマス ${e.xmas_bonus}` : ''} ／ 装備の交換 ${e.exchanged} ／ ガチャで使ったSP ${e.spent}${e.debt ? ` ／ 精算待ち ${e.debt}` : ''}</p>
     </section>
     <section class="card"><h2>⏻ アプリを終了</h2>
       <p class="muted">ブラウザーを閉じるだけでは終わりません。ここから終了してください。進行中の試合は保存されません。</p>
@@ -774,6 +955,81 @@ function settings() {
   $('restore').onclick = () => $('file').click();
   $('file').onchange = restoreData;
   $('shutdown').onclick = shutdownApp;
+}
+/* ================= おうちの人 (grown-ups only) ================= */
+// Opened by holding the 🔒 button under the menu for 3 seconds (no password, so it cannot be forgotten).
+// Everything a child should not press lives here: adding / editing / hiding videos, Mama's chore records
+// (still behind Mama's own password), backup, restore and quitting. Leaving the screen closes it again.
+let adminQuery = '', adminFilter = 'すべて';
+function parentScreen() {
+  settings();   // data, effects, SP breakdown, quit (the phone version swaps in its own settings())
+  $('content').insertAdjacentHTML('afterbegin', `<div class="parenthead"><div><h1>🔓 おうちの人</h1>
+    <p class="muted">動画の追加・編集、パパの家事の記録、データの管理をする画面です。子どもの画面には出ません。ほかの画面へ移ると閉じます。</p></div>
+    <button id="parentExit">子どもの画面にもどる</button></div>${videoAdmin()}${choreAdmin()}`);
+  $('content').insertAdjacentHTML('beforeend', `<section class="card section"><h2>ℹ️ このアプリについて</h2>
+    <p>ミニバス練習ノート v3</p>
+    <p class="muted">キャラクター・カットイン・アイテム画像はMicrosoft Copilotで生成。技・能力はゲーム内の表現で、実際の技術の習得判定ではありません。</p></section>`);
+  $('parentExit').onclick = () => goTab('home');
+  $('addVideo').onclick = () => edit();
+  $('adminSearch').oninput = e => { adminQuery = e.target.value; $('adminList').innerHTML = adminRows(); };
+  document.querySelectorAll('[data-afilter]').forEach(b => b.onclick = () => { adminFilter = b.dataset.afilter; parentScreen(); });
+  wireChoreAdmin();
+}
+function videoAdmin() {
+  const n = c => S.data.videos.filter(v => c === '非表示' ? v.hidden : !v.hidden && (c === 'すべて' || v.category === c)).length;
+  return `<section class="card section"><h2>📺 動画・練習メニュー <small>子どもの「練習」に出る一覧</small></h2>
+    <div class="tools"><input class="search" id="adminSearch" placeholder="🔍 題名・メモでさがす" value="${esc(adminQuery)}" aria-label="動画をさがす">
+      <button class="primary" id="addVideo" style="margin-left:auto">＋ 動画・練習メニューを追加</button></div>
+    <div class="chips">${['すべて', ...cats, '非表示'].map(c => `<button class="chip ${c === adminFilter ? 'on' : ''}" data-afilter="${esc(c)}">${esc(c)}<em>${n(c)}</em></button>`).join('')}</div>
+    <div class="history adminlist" id="adminList">${adminRows()}</div></section>`;
+}
+function adminRows() {
+  const q = adminQuery.toLowerCase();
+  const list = S.data.videos.filter(v => (adminFilter === '非表示' ? v.hidden : !v.hidden && (adminFilter === 'すべて' || v.category === adminFilter)) && `${v.title} ${v.memo}`.toLowerCase().includes(q)).reverse();
+  return list.map(v => `<div class="entry row between"><div><b>${esc(v.title)}</b><p class="muted">${v.kind === 'menu' ? '📝 練習メニュー' : v.kind === 'playlist' ? '🎞️ 再生リスト' : '▶ 動画'} ・ ${esc(v.category)} ・ 練習 ${practiceDays(v.id)}日 ・ 見た ${watchCount(v.id)}回</p></div>${adminButtons(v)}</div>`).join('')
+    || `<p class="empty">${S.data.videos.length ? '見つかりませんでした' : 'まだ動画がありません'}</p>`;
+}
+// Papa's chores are recorded by Mama only: her password (kept by the server, locks after 5 minutes) still guards them here.
+function choreAdmin() {
+  const c = S.coach, M = S.manager, C = S.catalog;
+  const asked = new Set(c.requests.filter(r => r.status === 'open').map(r => r.chore));
+  const chores = [...S.data.coach.chores].reverse().slice(0, 40);
+  // The chore grid is always visible; only Mama (unlocked) can press it.
+  const choreGrid = `<div class="chores ${M.open ? '' : 'locked'}">${Object.entries(C.chores).map(([k, t]) => `<button class="chorebtn ${asked.has(k) ? 'asked' : ''}" data-chore="${k}" ${M.open ? '' : 'disabled title="ママがパスワードでひらくと記録できます"'}>${asked.has(k) ? '<span class="askedtag">🙏 おねがい中</span>' : ''}<i>${t.icon}</i><b>${esc(t.name)}</b><small>GP＋${t.gp} ／ 運動量＋1</small></button>`).join('')}</div>`;
+  let mama;
+  if (!M.has_password) mama = `<form id="pwSetup" class="pwform"><p>はじめに、<b>ママ</b>がパスワードを決めてください（4〜32文字）。家事の記録はこのパスワードを知っている人だけがつけられます。</p>
+      <input type="password" id="pw1" autocomplete="new-password" maxlength="32" placeholder="パスワード" aria-label="パスワード">
+      <input type="password" id="pw2" autocomplete="new-password" maxlength="32" placeholder="もう一度" aria-label="もう一度">
+      <button class="primary">パスワードを設定</button></form>${choreGrid}`;
+  else if (!M.open) mama = `<form id="pwUnlock" class="pwform"><p>🔒 家事の記録は<b>ママだけ</b>がつけられます。</p>
+      <input type="password" id="pw" autocomplete="current-password" maxlength="64" placeholder="パスワード" aria-label="パスワード">
+      <button class="primary">ひらく</button></form>${choreGrid}`;
+  else mama = `<div class="row between"><span class="muted">🔓 ひらいています（操作しないと5分でロック）</span><span class="row"><span class="date muted">記録する日 ${datebox()}</span><button id="pwLock">ロックする</button></span></div>
+      ${choreGrid}
+      <p class="muted">同じ家事を1日に何回でも記録できます（GPは毎回）。運動量は1日${C.coach_cap}まで。</p>
+      <div class="trialbox"><div><b>🎮 ミニゲームのためし遊び</b><br><small class="muted">GP・道具を使わず、スコアもステージの解放も記録しません。全ステージをためせます。</small></div>
+        <select id="trialGame" aria-label="ゲーム"><option value="shoot">🏀 シュートラッシュ</option><option value="run">🏃 ドリブルラン</option><option value="battle">🐾 あいぼうバトル</option></select><select id="trialStage" aria-label="ステージ">${Array.from({ length: C.run_stages }, (_, i) => `<option value="${i + 1}">ステージ${i + 1}</option>`).join('')}${XM() ? `<option value="${C.xmas.battle_stage}">🎄 クリスマス（あいぼうバトル）</option>` : ''}</select><button class="primary" id="trialGo">ためす</button></div>
+      ${xmasLetterBox()}
+      <details><summary>パスワードを変える</summary><form id="pwChange" class="pwform"><input type="password" id="pwOld" maxlength="64" placeholder="いまのパスワード" aria-label="いまのパスワード"><input type="password" id="pwNew" maxlength="32" placeholder="新しいパスワード（4〜32文字）" aria-label="新しいパスワード"><button>変更する</button></form></details>`;
+  return `<section class="card section"><h2>📋 パパの家事を記録する <small>ママ専用</small></h2>${mama}</section>
+  <section class="card section"><h2>🧾 家事の記録 <small>最近の${chores.length}件</small></h2>
+    <div class="history" style="max-height:320px">${chores.map(r => { const t = C.chores[r.chore]; return `<div class="entry row between"><div><b>${jpDate(r.date)} · ${t.icon} ${esc(t.name)}</b> <span class="muted">GP＋${t.gp}</span></div>${M.open ? `<button class="danger" data-chundo="${r.id}">取り消す</button>` : ''}</div>`; }).join('') || '<p class="empty">まだ記録がありません</p>'}</div></section>`;
+}
+function wireChoreAdmin() {
+  const M = S.manager;
+  if ($('pwSetup')) $('pwSetup').onsubmit = e => { e.preventDefault(); if ($('pw1').value !== $('pw2').value) return tell('2つのパスワードがちがいます'); act('manager_setup', { password: $('pw1').value }); };
+  if ($('pwUnlock')) { $('pwUnlock').onsubmit = e => { e.preventDefault(); act('manager_unlock', { password: $('pw').value }); }; }
+  if ($('pwChange')) $('pwChange').onsubmit = e => { e.preventDefault(); act('manager_password', { old: $('pwOld').value, new: $('pwNew').value }); };
+  if ($('pwLock')) $('pwLock').onclick = () => act('manager_lock');
+  if ($('xLetterSave')) $('xLetterSave').onclick = () => act('xmas_letter', { text: $('xLetter').value });
+  if ($('trialGo')) $('trialGo').onclick = () => ({ run: drBegin, shoot: runBegin, battle: btBegin })[$('trialGame').value](true, Number($('trialStage').value));
+  wiredate();
+  if ($('date')) $('date').onchange = e => { date = e.target.value || today(); };
+  document.querySelectorAll('[data-chore]').forEach(b => b.onclick = () => act('chore', { chore: b.dataset.chore, date }));
+  document.querySelectorAll('[data-chundo]').forEach(b => b.onclick = () => { if (confirm('この家事の記録を取り消しますか？')) act('chore_undo', { id: b.dataset.chundo }); });
+  // The server closes the lock after 5 minutes; redraw then so the screen does not look open.
+  clearTimeout(managerTimer);
+  if (M.open) managerTimer = setTimeout(async () => { try { S = await req('/api/state'); if (tab === 'settings') render(); } catch (e) { } }, (M.seconds + 1) * 1000);
 }
 function openOpening() {
   if (busy || isMatchPlaying()) return;
@@ -933,6 +1189,11 @@ $('side').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) goTa
 $('content').addEventListener('click', e => {
   const t = e.target.closest('button,[data-play]');
   if (!t || t.disabled) return;
+  if (t.dataset.sheet) return openSheet(t.dataset.sheet);
+  if (t.dataset.pickopen) return pickModal();
+  if (t.dataset.gotab) { if (t.dataset.rsub) recordTab = t.dataset.rsub; if (t.dataset.psub) practiceTab = t.dataset.psub; return goTab(t.dataset.gotab); }
+  if (t.dataset.event) return goTab('event');
+  if (t.dataset.btab) { if (t.dataset.btab !== 'gacha') buddyPage = t.dataset.btab; return goTab(t.dataset.btab === 'gacha' ? 'gacha' : 'buddy'); }
   if (t.dataset.prtab) { practiceTab = t.dataset.prtab; return render(); }
   if (t.dataset.pltab) { playTab = t.dataset.pltab; return render(); }
   if (t.dataset.rtab) { recordTab = t.dataset.rtab; return render(); }
@@ -940,7 +1201,7 @@ $('content').addEventListener('click', e => {
   if (t.dataset.rec) return act('record', { type: t.dataset.rec, video: t.dataset.video, date });
   if (t.dataset.switch) return act('switch', { buddy: t.dataset.switch });
   if (t.dataset.pickfree) return act('record', { type: 'practice', video: null, category: t.dataset.pickfree, date });
-  if (t.dataset.gochallenge) return goTab('practice', 'challenge');
+  if (t.dataset.gochallenge) return openSheet('measure');
   if (t.dataset.quiz) return quizStart();
   if (t.dataset.quizbook) return quizBook();
   if (t.dataset.quizprac) return quizPractice();
@@ -949,21 +1210,55 @@ $('content').addEventListener('click', e => {
   if (t.dataset.xwish) return xmasWishModal();
   if (t.dataset.xletter) return xmasLetterFx();
   if (t.dataset.xrecap) return xmasRecapFx();
+  if (t.dataset.xgift) return celebrate(xmasGiftFx);
   if (t.dataset.edit) return edit(S.data.videos.find(v => v.id === t.dataset.edit));
   if (t.dataset.hide) { if (confirm('表示状態を変更しますか？ 実績は残ります。')) act('hide', { id: t.dataset.hide }); }
 });
 $('modal').addEventListener('click', e => {
+  const pk = e.target.closest('.pickmodal button');
+  if (pk && !pk.disabled && (pk.dataset.rec || pk.dataset.pickfree || pk.dataset.switch)) {
+    closeModal();
+    if (pk.dataset.switch) return act('switch', { buddy: pk.dataset.switch });
+    return act('record', pk.dataset.rec ? { type: pk.dataset.rec, video: pk.dataset.video, date } : { type: 'practice', video: null, category: pk.dataset.pickfree, date });
+  }
+  if (e.target.closest('.pickmodal [data-play]')) return openPlayer(e.target.closest('[data-play]').dataset.play);
   const t = e.target.closest('[data-rec]');
   if (t && !t.disabled) act('record', { type: t.dataset.rec, video: t.dataset.video, date });
+  const pl = e.target.closest('#sheet [data-play]');
+  if (pl) openPlayer(pl.dataset.play);
 });
 $('dialog').addEventListener('close', () => {
+  if ($('dialog').open) return;   // already reopened (close() then modal() in one go): leave the new dialog alone
   if (OP.audio) opStop();
+  if (sheetOn || playerId) date = today();   // a day chosen in the sheet is only for that sheet
+  sheetOn = false;
   playerId = null;
   $('dialog').classList.remove('wide');
   $('modal').innerHTML = '';   // stops an embedded YouTube player
 });
 $('undoBtn').onclick = () => { const fn = undoAction; hideUndo(); if (fn) fn(); };
-$('openingBtn').onclick = openOpening;
+// 🔒 おうちの人: hold for 3 seconds (mouse, touch, Enter or Space). A short press only says how to open it.
+(() => {
+  const b = $('parentBtn'), HOLD = 2000;
+  let timer = null;
+  const start = () => {
+    if (timer || busy || isMatchPlaying() || tab === 'settings') return;
+    b.classList.add('holding');
+    timer = setTimeout(() => { timer = null; b.classList.remove('holding'); goTab('settings'); }, HOLD);
+  };
+  const stop = () => {
+    if (!timer) return;
+    clearTimeout(timer); timer = null;
+    b.classList.remove('holding');
+    tell('おうちの人の画面は、🔒を2秒長押しすると開くよ');
+  };
+  b.addEventListener('pointerdown', e => { if (e.button === 0) start(); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => b.addEventListener(t, stop));
+  b.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); start(); } });
+  b.addEventListener('keyup', e => { if (e.key === 'Enter' || e.key === ' ') stop(); });
+  b.addEventListener('blur', stop);
+  b.addEventListener('contextmenu', e => e.preventDefault());   // a long touch must not open the menu
+})();
 
 function showClosed(title) {
   clearInterval(helloTimer);

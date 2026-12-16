@@ -1,10 +1,31 @@
 // Minibas v3 — アプリの更新情報 (what's new).
-// When the app is updated, add an entry at the TOP of APP_NEWS. Home always shows the newest one in a single line;
-// 「くわしく」 there and 「設定」 open the whole list.
+// When the app is updated, add an entry at the TOP of APP_NEWS. The 🔔 button on the top bar (marked for 7 days
+// after the newest entry) and the おうちの人 screen open the whole list.
 // need: 'xmas' = only where Christmas exists (the phone version does not have it yet).
 'use strict';
 
 const APP_NEWS = [
+  { id: '2026-12-10-duel', date: '2026-12-10', need: 'duel', title: 'ミニゲーム「1on1」', short: '5本先取・勝つとSP＋1（1日1回）', items: [
+    '⛹️「ゲーム」に「1on1」。コンピューターと1対1で、先に5本決めた方の勝ち！ 何回でも遊べるよ',
+    '🎮 矢印キーで動いて、Zでシュート、Xでフェイク、C＋← →でクロスオーバー。守りはZでブロック、Xでスティール',
+    '💥 ゴールの近くで、ジャストのタイミングでシュートすると「ダンク」！ 必ず決まるよ（相手に跳ばれると出ない）',
+    '🔥 相手の強さは「弱い・普通・強い」の3つ。同じ技ばかり使うと、読まれてしまうよ',
+  ] },
+  { id: '2026-12-07-menu', date: '2026-12-07', title: 'メニューが新しく', short: '今日のミッション・記録はボタン1つに・ガチャは「相棒」の中へ', items: [
+    '🏠 メニューが「ホーム・練習・相棒・ゲーム・記録・監督」の6つになったよ（12月は「🎄 クリスマス」も）',
+    '🎁 ガチャは「相棒」の中。上の 💎SP を押しても行けるよ',
+    '💎 SPは「相棒」、🪙 GPは「ゲーム」の横にも出るよ。パパの運動量は「監督」の横',
+    '🔒 動画の編集・非表示や家事の記録は「おうちの人」へ引っこし（動画の追加は「練習」でもできるよ）',
+    '✏️ 記録は「🏀 練習を記録する」ボタン1つで。動画・メニュー・動画なし・試合の日・チャレンジをここで選ぶよ',
+    '📅 ちがう日の記録は、シートの「ちがう日にする」から',
+    '🏠「ホーム」は1枚の画面に。やることは「今日のミッション」に並ぶよ',
+    '🎄 クリスマスのまどあけとツリーは、メニューの「🎄 クリスマス」から（12月だけ出るよ。ホームの下の帯からも行ける）',
+    '🧠 クイズの練習とルールカードは「ゲーム」の中。🎯 次の目標は「相棒」の中',
+    '🐰「相棒」は「プロフィール・装備・能力・技・ガチャ」のタブに。持ち物のアイテムを押すと、装備する・SPに交換するができるよ',
+    '📅「記録」は「カレンダー・ふりかえり・ベスト・試合・クリスマス」のタブに。👑 ベストでチャレンジの自己ベストが見られるよ。全部の記録と取り消しはカレンダーの下のボタンから',
+    '🔔 アプリのお知らせは、上の「🔔 お知らせ」から',
+    '📋 動画の追加に「まとめて追加」。LINEなどの題名とYouTubeのURLをそのまま貼りつけると、何本でも一度に追加できるよ（登録済みのものはとばす）',
+  ] },
   { id: '2026-12-06-rulequiz', date: '2026-12-06', title: 'ルールクイズ', short: '1日3問・正解で SP＋1・おかわり3回まで・ルールカードを あつめよう', items: [
     '🧠 ホームに「ルールクイズ」。ミニバスの ルールの問題が 1日3問 出るよ',
     '⭕ 1問 正解するごとに SP＋1',
@@ -56,14 +77,8 @@ const APP_NEWS = [
     'GPで あそべる ミニゲームが 2つ ふえたよ',
   ] },
 ];
-const newsList = () => APP_NEWS.filter(n => !n.need || (n.need === 'xmas' && S.catalog.xmas));
+const newsList = () => APP_NEWS.filter(n => !n.need || (n.need === 'xmas' && S.catalog.xmas) || (n.need === 'duel' && S.duel));
 // One line at the top of Home: the newest update (always shown).
-function newsBar() {
-  const n = newsList()[0];
-  if (!n) return '';
-  return `<div class="newsbar"><span class="newstag">🆕 アップデート</span><span class="newstext"><b>${esc(n.title)}</b>${n.short ? ' ' + esc(n.short) : ''}</span>
-    <button class="newsmore" data-news="open">くわしく</button></div>`;
-}
 function newsModal() {
   modal('🆕 アプリの更新情報', newsList().map(n => `<section class="newsitem"><h3>${esc(n.title)} <small>${jpDate(n.date)}</small></h3>
     <ul>${n.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join(''));
