@@ -103,8 +103,9 @@ const XMAS_FIRST_YEAR = 2026, XMAS_LAST = 25, XMAS_SP = 3, XMAS_STAR_SP = 10, XM
 const XMAS_GEAR = { 5: 'shoes', 10: 'bottoms', 15: 'tops', 20: 'headband', 24: 'wristband' };   // サンタセット
 const XMAS_TOOLS = { 3: 'candy', 9: 'note', 17: 'megaphone' };
 const XMAS_HAT_DAY = 25, XMAS_WISH_SP = 20, XMAS_LETTER_MAX = 200, XMAS_BATTLE_STAGE = 11, XMAS_SECRET_OPEN = 10;
-// ひみつのメッセージ（PC版の XMAS_SECRET）はスマホ版には入れない：公開しているファイルなので、だれでも読めてしまう
-const XMAS_SECRET = {};
+// ひみつのメッセージ：文は PC版の core.py の XMAS_SECRET だけに書き、build.py がここに入れる。
+// 公開しているファイルなので、ぱっと見では読めない形（base64）にしてある（暗号ではないので、くわしい人なら読める）
+const XMAS_SECRET = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('eyIyMDI2IjogIuOCreODvOODr+ODvOODieOBr+OAjue2mee2muOBr+WKm+OBquOCiu+8geOAj+OAguOBhOOBiuOCiuODkeODkeOBq+OBk+OBo+OBneOCiuS8neOBiOOBn+OCieOBhOOBhOOBk+OBqOOBguOCi+OBi+OCgu+8ge+8n+ODn+ODi+ODkOOCueOCouODl+ODquOCkuS9v+OBo+OBpuOBj+OCjOOBn+OBguOBquOBn+OBuOOBrueJueWIpeeJueWFuOOBquOBruOBp+OAgeS7luOBruOBiuWPi+mBlOOBq+OBr+ipseOBleOBquOBhOOCiOOBhuOBq++8gSJ9'), c => c.charCodeAt(0))));
 for (const [slot, label] of Object.entries(SLOTS)) {   // ★3と同じ強さ。ガチャからは出ず、交換もできない
   GEAR[`${slot}_santa`] = { name: 'サンタの' + label, slot, tier: 3, bonus: Object.fromEntries(Object.entries(GEAR_BONUS[slot]).map(([k, v]) => [k, v * 3])), image: `item_${slot}_santa.png`, limited: true };
 }
